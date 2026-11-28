@@ -171,3 +171,6 @@ Setup payload v14 vs v19 compared (5611 vs 5693 bytes, same model/prompt/tools);
 
 ## Update 18 (v20) - v14 Live core + observation-only stage logs
 No watchdog, classifier, retry or timeout change. Stage logs 1-8 and mic-initialized only. Purpose: show on device where Live stops.
+
+## Update 19 (v21)
+No behaviour change: the typed-chat "not ready" message now names the last stage reached (e.g. "2 websocket connected" vs "1 connection attempt started") so the stop point is visible on screen without opening logs.

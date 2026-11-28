@@ -65,7 +65,9 @@ class LiveCall(
     @Volatile private var firstOut = false
     @Volatile private var sentChunks = 0L
     /** Observation only: numbered stage log with ms since the attempt began. No key, text or audio is logged. */
-    private fun stage(msg: String) = diagnostics.log("call", "[+${android.os.SystemClock.elapsedRealtime() - t0}ms] $msg")
+    /** Last stage reached (shown in the failure message so the user can see WHERE it stopped without opening logs). */
+    @Volatile var lastStage: String = "koi attempt nahi hua"
+    private fun stage(msg: String) { val line = "[+${android.os.SystemClock.elapsedRealtime() - t0}ms] $msg"; lastStage = line; diagnostics.log("call", line) }
     private val out = ArrayList<Short>(3200)
 
     private var audioQueue = Channel<ByteArray>(Channel.UNLIMITED)
