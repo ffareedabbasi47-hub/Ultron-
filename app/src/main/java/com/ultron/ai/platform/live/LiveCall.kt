@@ -209,7 +209,7 @@ class LiveCall(
             401, 403 -> "Live call: key ko Live API ki permission nahi."
             404 -> "Live call model nahi mila."
             429 -> "Live call ki limit poori (Gemini free key par Live ki limit chhoti hoti hai)."
-            else -> "Live call toot gayi ($why)."
+            else -> "Live call toot gayi ($why). Aakhri stage: $lastStage"
         }
         lastFailure = msg
         sink?.onDown(msg)

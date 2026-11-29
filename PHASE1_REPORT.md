@@ -174,3 +174,6 @@ No watchdog, classifier, retry or timeout change. Stage logs 1-8 and mic-initial
 
 ## Update 19 (v21)
 No behaviour change: the typed-chat "not ready" message now names the last stage reached (e.g. "2 websocket connected" vs "1 connection attempt started") so the stop point is visible on screen without opening logs.
+
+## Update 20 (v22)
+Persona "live" mode: must call my_capabilities when asked about abilities/features, no claim of full device control, build_project listed. Live failure message now includes the last stage reached (shows whether the break happened before or after setupComplete).
