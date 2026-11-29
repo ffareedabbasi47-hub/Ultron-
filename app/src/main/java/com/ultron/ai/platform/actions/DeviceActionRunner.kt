@@ -149,7 +149,7 @@ class DeviceActionRunner(
     private suspend fun youTubePlay(query: String): ActionResult {
         val audio = context.getSystemService(android.media.AudioManager::class.java)
         val wasPlaying = audio?.isMusicActive == true
-        val html = withContext(Dispatchers.IO) { fetchResults(com.ultron.ai.domain.YouTubeQuery.clean(query)) }
+        val (html, why) = withContext(Dispatchers.IO) { fetchResults(com.ultron.ai.domain.YouTubeQuery.clean(query)) }
         val pick = html?.let { com.ultron.ai.domain.YouTubeRanker.pick(query, YouTubeResults.candidates(it)) }
         val id = pick?.candidate?.id ?: html?.let { YouTubeResults.firstVideoId(it) }
         val what = pick?.candidate?.let { "\"${it.title.take(70)}\"" + (it.channel?.let { ch -> " ($ch)" } ?: "") }
@@ -158,7 +158,7 @@ class DeviceActionRunner(
         return try {
             val direct = BackgroundLaunch.canStartDirectly(context)
             val r = BackgroundLaunch.launch(context, Intent(Intent.ACTION_VIEW, uri), "YouTube: $query",
-                if (id != null) "YouTube par ${what ?: "\"$query\" ka video"} khol diya." else "Video seedha nahi dhoondh paya, isliye \"$query\" ke search results khol diye. Video aap chun lo.")
+                if (id != null) "YouTube par ${what ?: "\"$query\" ka video"} khol diya." else "Video seedha nahi dhoondh paya ($why), isliye \"$query\" ke search results khol diye. Video aap chun lo.")
             if (!r.success || !direct || id == null) r
             else {
                 // Best available evidence: Android reports whether any media stream is active. It cannot say WHICH app is playing.
@@ -177,14 +177,31 @@ class DeviceActionRunner(
 
     private fun diagnosticsNote(@Suppress("UNUSED_PARAMETER") s: String) {}
 
-    private fun fetchResults(query: String): String? = try {
-        val c = java.net.URL(YouTubeResults.resultsUrl(Uri.encode(query))).openConnection() as java.net.HttpURLConnection
-        c.connectTimeout = 5000; c.readTimeout = 6000
-        c.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36")
+    /** One attempt: (HTTP code or null on network failure, page text or null). */
+    private fun fetchPage(url: String, ua: String): Pair<Int?, String?> = try {
+        val c = java.net.URL(url).openConnection() as java.net.HttpURLConnection
+        c.connectTimeout = 6000; c.readTimeout = 8000
+        c.setRequestProperty("User-Agent", ua)
         c.setRequestProperty("Accept-Language", "en-US,en;q=0.9")
-        c.setRequestProperty("Cookie", "CONSENT=YES+1")
-        try { if (c.responseCode == 200) c.inputStream.bufferedReader().use { it.readText().take(1_500_000) } else null } finally { c.disconnect() }
-    } catch (_: Exception) { null }
+        c.setRequestProperty("Cookie", "CONSENT=YES+1; SOCS=CAI")
+        try { val code = c.responseCode; code to (if (code == 200) c.inputStream.bufferedReader().use { it.readText().take(2_000_000) } else null) } finally { c.disconnect() }
+    } catch (_: Exception) { null to null }
+
+    private val desktopUa = "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36"
+    private val pcUa = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"
+
+    /** Tries the result page in three real shapes (mobile UA, desktop UA, m.youtube.com) until a video id is found. */
+    private fun fetchResults(query: String): Pair<String?, String> {
+        val enc = Uri.encode(query)
+        val tries = listOf(YouTubeResults.resultsUrl(enc) to desktopUa, YouTubeResults.resultsUrl(enc) to pcUa, "https://m.youtube.com/results?search_query=$enc" to desktopUa)
+        val notes = ArrayList<String>()
+        for ((url, ua) in tries) {
+            val (code, html) = fetchPage(url, ua)
+            if (html != null && YouTubeResults.firstVideoId(html) != null) return html to ""
+            notes.add(YouTubeResults.diagnose(code, html))
+        }
+        return null to notes.distinct().joinToString("; ")
+    }
 
     // ---- phone switches --------------------------------------------------------------------
 

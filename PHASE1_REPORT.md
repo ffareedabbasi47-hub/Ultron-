@@ -182,3 +182,6 @@ Persona "live" mode: must call my_capabilities when asked about abilities/featur
 - Media never silences ULTRON: focus-loss events only log (v16 fix lost in the v14 revert, restored for all modes); focus request ducks instead of pausing.
 - Wake always on: "Wake-first (armed start)" switch removed, engine always starts in wake mode; MainActivity auto-starts the visible wake service once per launch when mic permission + wake recording/model exist. Android forbids mic foreground-service start from boot/background.
 - Call silence + auto-resume (CallSilence in LiveSessionService) unchanged and already unit-tested.
+
+## Update 22 (v24) - YouTube direct play
+Results-page fallback means the video id was not found. Parser now also reads lockupViewModel / escaped JSON / watch links; page is fetched in 3 shapes (mobile UA, desktop UA, m.youtube.com); the fallback message names the real reason (network, HTTP code, consent page, no id in page). Tests 172/172. Not verified against live YouTube (sandbox has no network).

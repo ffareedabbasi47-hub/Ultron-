@@ -8,9 +8,27 @@ object YouTubeResults {
     private val video = Regex("\"videoRenderer\":\\{\"videoId\":\"([A-Za-z0-9_-]{11})\"")
     private val anyId = Regex("\"videoId\":\"([A-Za-z0-9_-]{11})\"")
 
+    private val watchLink = Regex("/watch\\?v=([A-Za-z0-9_-]{11})")
+    private val escapedId = Regex("\\\\\"videoId\\\\\":\\\\\"([A-Za-z0-9_-]{11})")
+    private val lockup = Regex("\"lockupViewModel\":\\{\"contentId\":\"([A-Za-z0-9_-]{11})\"")
+
+    /** Newer result pages use other renderers (lockupViewModel) or escaped JSON: every known shape is tried, nothing is invented. */
     fun firstVideoId(html: String): String? {
         video.find(html)?.let { return it.groupValues[1] }
-        return anyId.find(html)?.groupValues?.get(1)
+        lockup.find(html)?.let { return it.groupValues[1] }
+        anyId.find(html)?.let { return it.groupValues[1] }
+        escapedId.find(html)?.let { return it.groupValues[1] }
+        return watchLink.find(html)?.groupValues?.get(1)
+    }
+
+    /** Why no video id was found, for the user-visible fallback message (no page content is kept). */
+    fun diagnose(http: Int?, html: String?): String = when {
+        http == null -> "network/timeout"
+        http != 200 -> "HTTP $http"
+        html.isNullOrBlank() -> "khaali page"
+        html.contains("consent", true) && !html.contains("videoId") -> "YouTube consent page"
+        !html.contains("videoId") -> "page me video id nahi (${html.length / 1024} KB)"
+        else -> "id parse nahi hua"
     }
 
     data class Candidate(val id: String, val title: String, val channel: String?, val durationSec: Int?, val ageMinutes: Long?, val views: Long?)
