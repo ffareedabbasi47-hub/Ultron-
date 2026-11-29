@@ -220,3 +220,6 @@ Both GLBs have no skeleton/morphs, so the vertex shader now blends per-vertex we
 
 ## Update 29 (v31)
 - Self-hearing (vivo): Live call now never sends mic while ULTRON speaks plus 700 ms tail, even if the phone reports AEC enabled (it often does not cancel). Trade-off: no voice barge-in while it speaks. Not device-tested.
+
+## Update 30 (v32)
+- Echo gate now uses the real playback flag from LiveCall (AudioTrack head), tail 1200 ms. Not device-tested.

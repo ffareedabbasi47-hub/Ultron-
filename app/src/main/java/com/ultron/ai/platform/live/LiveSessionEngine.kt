@@ -87,6 +87,7 @@ class LiveSessionEngine(
     @Volatile private var wokeForCall = false
     @Volatile private var callActivityMs = 0L
     @Volatile private var lastCallSpeechMs = 0L
+    @Volatile private var callSpeaking = false
     @Volatile private var idleSleeping = false
     @Volatile private var cloudKeyOk = false
     /** Set after a call failed once: the rest of this session uses the normal pipeline. */
@@ -237,7 +238,7 @@ class LiveSessionEngine(
         ) + " This is a live phone-style voice call: answer in one or two short spoken sentences, start immediately, deep calm menacing delivery with audible measured breaths between phrases, no lists or markdown."
         val listener = object : LiveCall.Listener {
             override fun onReady() { publishDiag { it.copy(note = "Live call: connected") } }
-            override fun onSpeaking(speaking: Boolean) { callActivityMs = now(); move(if (speaking) LiveState.SPEAKING else LiveState.LISTENING) }
+            override fun onSpeaking(speaking: Boolean) { callActivityMs = now(); callSpeaking = speaking; if (speaking) lastCallSpeechMs = now(); move(if (speaking) LiveState.SPEAKING else LiveState.LISTENING) }
             override fun onHeard(text: String) { callActivityMs = now(); _heard.value = text; if (_state.value == LiveState.LISTENING) move(LiveState.USER_SPEECH) }
             override fun onSaid(text: String) {}
             override fun onFailed(reason: String, retryable: Boolean) { callFailed(reason) }
@@ -266,7 +267,7 @@ class LiveSessionEngine(
         // Many phones (e.g. vivo/Funtouch) report the echo canceller as enabled but it does not remove the speaker sound,
         // so ULTRON answered its own voice. While it speaks, and for a short tail after (speaker/room echo), the mic is not sent.
         val t = now()
-        if (st == LiveState.SPEAKING) { lastCallSpeechMs = t; return }
+        if (callSpeaking || st == LiveState.SPEAKING) { lastCallSpeechMs = t; return } // real playback flag, not only the UI state
         if (t - lastCallSpeechMs < ECHO_TAIL_MS) return
         call?.sendMic(frame)
     }
@@ -566,7 +567,7 @@ class LiveSessionEngine(
         scope.launch { runStart() } // wokeForCall=false -> armed (wake-first) mode
     }
 
-    private fun endCall() { audioSession?.release(); if (inCall) { inCall = false; call?.stop() } }
+    private fun endCall() { callSpeaking = false; audioSession?.release(); if (inCall) { inCall = false; call?.stop() } }
 
     private fun onFatal(reason: String) {
         scope.launch {
@@ -622,4 +623,4 @@ class LiveSessionEngine(
 }
 
 private const val CALL_IDLE_SLEEP_MS = 90_000L
-private const val ECHO_TAIL_MS = 700L
+private const val ECHO_TAIL_MS = 1200L
