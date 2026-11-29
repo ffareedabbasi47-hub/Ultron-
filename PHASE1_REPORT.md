@@ -177,3 +177,8 @@ No behaviour change: the typed-chat "not ready" message now names the last stage
 
 ## Update 20 (v22)
 Persona "live" mode: must call my_capabilities when asked about abilities/features, no claim of full device control, build_project listed. Live failure message now includes the last stage reached (shows whether the break happened before or after setupComplete).
+
+## Update 21 (v23)
+- Media never silences ULTRON: focus-loss events only log (v16 fix lost in the v14 revert, restored for all modes); focus request ducks instead of pausing.
+- Wake always on: "Wake-first (armed start)" switch removed, engine always starts in wake mode; MainActivity auto-starts the visible wake service once per launch when mic permission + wake recording/model exist. Android forbids mic foreground-service start from boot/background.
+- Call silence + auto-resume (CallSilence in LiveSessionService) unchanged and already unit-tested.

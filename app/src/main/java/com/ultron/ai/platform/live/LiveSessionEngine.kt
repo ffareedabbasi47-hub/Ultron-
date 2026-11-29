@@ -180,7 +180,7 @@ class LiveSessionEngine(
         // Armed = the mic only feeds the on-phone wake matcher. It is used when there is no cloud permission/key at all
         // (nothing could be transcribed anyway) or when the user chose "wake first". Phone-call mode streams ALL audio, so it never starts armed.
         val mode = com.ultron.ai.domain.live.VoiceModePolicy.decide(
-            wakeOn = s.wakePersonal, wakeReady = neural || personal?.ready == true, cloudReady = cloudReady, wakeFirst = s.wakeFirst && !wokeForCall,
+            wakeOn = s.wakePersonal, wakeReady = neural || personal?.ready == true, cloudReady = cloudReady, wakeFirst = !wokeForCall /* wake detection is always the start mode; the old armed toggle is gone */,
             liveCallEnabled = s.liveCall, callAvailable = call != null, forceNormal = forceNormal,
         )
         if (mode == com.ultron.ai.domain.live.VoiceMode.NEEDS_WAKE_SETUP) {
@@ -533,10 +533,11 @@ class LiveSessionEngine(
         val ownSpeech = tts.isActive() || _state.value == LiveState.SPEAKING || now() - lastOwnSpeechMs < 2000
         diagnostics.log("live", "focus $ev ownSpeech=$ownSpeech")
         if (ownSpeech) return
+        // Another app (YouTube, music) taking audio focus must NEVER silence or pause ULTRON. A real phone call is handled by the
+        // telephony-state poller (CallSilence in LiveSessionService), not by focus events.
         if (ev == com.ultron.ai.voice.AudioSessionManager.FocusEvent.LOST_PERMANENT ||
             ev == com.ultron.ai.voice.AudioSessionManager.FocusEvent.LOST_TRANSIENT) {
-            _message.value = "Doosri audio/call ne focus liya, isliye Live pause hua. Mic button se dobara chalao."
-            pause()
+            diagnostics.log("live", "focus lost to another app: ULTRON keeps running")
         }
     }
 
