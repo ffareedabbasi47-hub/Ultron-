@@ -10,6 +10,8 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -149,6 +151,16 @@ fun WeatherScreen(settings: UltronSettings, onBack: () -> Unit, onNavigate: (Str
 
     Column(Modifier.fillMaxSize().statusBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
         ScreenHeader("Mausam", onBack)
+        var locGranted by remember { mutableStateOf(c.deviceLocation.hasPermission()) }
+        val locLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+            locGranted = c.deviceLocation.hasPermission(); scope.launch { c.weather.refresh() }
+        }
+        if (!locGranted) {
+            Button(onClick = { locLauncher.launch(arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION)) }, modifier = Modifier.fillMaxWidth()) {
+                Text("Location allow karo (mausam apne aap)")
+            }
+            Spacer(Modifier.height(8.dp))
+        }
         GlassCard(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 when (val s = state) {

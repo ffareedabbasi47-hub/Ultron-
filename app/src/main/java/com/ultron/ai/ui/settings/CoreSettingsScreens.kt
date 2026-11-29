@@ -299,7 +299,7 @@ fun PrivacyScreen(settings: UltronSettings, onBack: () -> Unit) {
         SwitchRow("Screenshot/recents block", "Off (default): screenshot aur recording chalte hain. On: ULTRON ki screen ka screenshot/recording nahi banta aur recent apps me preview chhupta hai.", settings.secureScreen) { v -> scope.launch { c.settings.update { it.copy(secureScreen = v) } } }
 
         SectionLabel("Calling")
-        val callPerms = arrayOf(Manifest.permission.READ_CONTACTS, Manifest.permission.CALL_PHONE, Manifest.permission.READ_PHONE_STATE, Manifest.permission.ANSWER_PHONE_CALLS, Manifest.permission.SEND_SMS)
+        val callPerms = arrayOf(Manifest.permission.READ_CONTACTS, Manifest.permission.CALL_PHONE, Manifest.permission.READ_PHONE_STATE, Manifest.permission.ANSWER_PHONE_CALLS, Manifest.permission.SEND_SMS, Manifest.permission.READ_CALL_LOG)
         var callGranted by remember { mutableStateOf(callPerms.map { ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED }) }
         val callLauncher = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions()) {
             callGranted = callPerms.map { ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED }

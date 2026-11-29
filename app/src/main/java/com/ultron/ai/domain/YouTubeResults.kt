@@ -89,6 +89,7 @@ object ToggleHints {
         ToggleTarget.LOCATION -> listOf("location", "use location", "gps")
         ToggleTarget.NFC -> listOf("nfc")
         ToggleTarget.TORCH -> emptyList()
+        ToggleTarget.BATTERY_SAVER -> listOf("battery saver", "use battery saver", "power saving", "power saver", "turn on now")
     }
 }
 

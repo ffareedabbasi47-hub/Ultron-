@@ -90,7 +90,8 @@ class AppContainer(private val app: Application) {
         } catch (_: Exception) { /* notification permission may be off: the Builder screen still shows the result */ }
         if (!liveCall.isActive) { val k = tts.beginSpeech(0L); tts.enqueue(k, line); tts.endSpeech(k) }
     }
-    val weather = WeatherRepository(settings, http, diagnostics)
+    val deviceLocation = com.ultron.ai.platform.location.DeviceLocation(app)
+    val weather = WeatherRepository(settings, http, diagnostics, location = { deviceLocation.place() })
     val ocr = OcrEngine(app)
     val avatars = AvatarRepository(app, http, diagnostics)
 
@@ -155,6 +156,22 @@ class AppContainer(private val app: Application) {
         )
     }
 
+    val deviceStatus = com.ultron.ai.platform.battery.DeviceStatusReader(app)
+
+    /** Offline battery alerts (spoken with the phone's own voice); Battery Saver is switched only through the user-enabled accessibility service. */
+    val batteryMonitor = com.ultron.ai.platform.battery.BatteryMonitor(
+        app, deviceStatus, diagnostics,
+        speak = { text -> val k = tts.beginSpeech(0L); tts.enqueue(k, text); tts.endSpeech(k) },
+        enableSaver = { actions.run(com.ultron.ai.domain.UltronAction.SetToggle(com.ultron.ai.domain.ToggleTarget.BATTERY_SAVER, true)).success },
+        scope = appScope,
+    )
+    private val callerAnnouncer = com.ultron.ai.platform.phone.IncomingCallAnnouncer(app, diagnostics, appScope) { text -> val k = tts.beginSpeech(0L); tts.enqueue(k, text); tts.endSpeech(k) }
+    init { callerAnnouncer.start() }
+    val moodTracker = com.ultron.ai.domain.mood.MoodTracker()
+    init { actions.onOutcome = { ok -> moodTracker.record(ok, System.currentTimeMillis()) }; batteryMonitor.start() }
+
+    private val toolDedupe = com.ultron.ai.domain.live.ToolDedupe()
+
     /** Phone-call style conversation (Gemini Live). Local actions requested by the model go through the same validated runner. */
     val liveCall: com.ultron.ai.platform.live.LiveCall = com.ultron.ai.platform.live.LiveCall(
         appScope, settings, http, diagnostics,
@@ -172,6 +189,7 @@ class AppContainer(private val app: Application) {
                         "location" -> com.ultron.ai.domain.ToggleTarget.LOCATION
                         "nfc" -> com.ultron.ai.domain.ToggleTarget.NFC
                         "torch", "flashlight" -> com.ultron.ai.domain.ToggleTarget.TORCH
+                        "battery_saver", "battery saver", "power_saving" -> com.ultron.ai.domain.ToggleTarget.BATTERY_SAVER
                         else -> null
                     }
                     val on = when (args["state"]?.lowercase()) { "on" -> true; "off" -> false; else -> null }
@@ -226,7 +244,7 @@ class AppContainer(private val app: Application) {
             } else if (name == "my_capabilities") {
                 val st = com.ultron.ai.domain.CapabilityRegistry.evaluate(capabilityEnv())
                 com.ultron.ai.domain.CapabilityRegistry.describe(st, com.ultron.ai.domain.CapabilityRegistry.focusFor(args["topic"].orEmpty()))
-            } else if (name == "stop_listening") "ok" else if (action == null) "not supported or invalid arguments" else if (action is com.ultron.ai.domain.UltronAction.CallContact || action is com.ultron.ai.domain.UltronAction.CallNumber || action is com.ultron.ai.domain.UltronAction.SendMessage || action is com.ultron.ai.domain.UltronAction.SetAlarm) actions.runPreConfirmed(action).message else actions.run(action).message
+            } else if (name == "device_status") deviceStatus.summary() else if (name == "stop_listening") "ok" else if (action == null) "not supported or invalid arguments" else if (action is com.ultron.ai.domain.UltronAction.CallContact || action is com.ultron.ai.domain.UltronAction.CallNumber || action is com.ultron.ai.domain.UltronAction.SendMessage || action is com.ultron.ai.domain.UltronAction.SetAlarm) (if (!toolDedupe.allow(action.toString(), System.currentTimeMillis())) "ALREADY DONE a moment ago. Do NOT repeat it; tell the user it was already done." else actions.runPreConfirmed(action).message) else actions.run(action).message
         },
         onMouth = { cloudVoice.pushExternalMouth(it) },
         onFirstAudioMs = { latency.recordFirstAudio(it) },

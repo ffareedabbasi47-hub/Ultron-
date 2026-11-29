@@ -60,6 +60,7 @@ class LiveCall(
     @Volatile private var ready = false
     @Volatile private var listener: Listener? = null
     @Volatile private var generation = 0
+    private val idGuard = com.ultron.ai.domain.live.ToolDedupe()
     @Volatile private var t0 = 0L
     @Volatile private var firstReply = false
     @Volatile private var firstOut = false
@@ -194,7 +195,7 @@ class LiveCall(
         if (m.interrupted) interrupt()
         m.heard?.takeIf { it.isNotBlank() }?.let(l::onHeard)
         m.said?.takeIf { it.isNotBlank() }?.let(l::onSaid)
-        for (t in m.tools) scope.launch {
+        for (t in m.tools) if (idGuard.firstTimeId(t.id)) scope.launch {
             val r = try { runTool(t.name, t.args) } catch (e: Exception) { "failed" }
             if (gen == generation) ws?.send(LiveWire.toolResponse(t.id, t.name, r))
             if (t.name == "stop_listening" && gen == generation) { delay(1200); l.onEnded() }

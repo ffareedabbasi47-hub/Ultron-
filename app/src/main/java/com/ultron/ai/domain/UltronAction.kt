@@ -50,7 +50,7 @@ enum class SettingsTarget {
 
 enum class MediaCmd { PLAY, PAUSE, NEXT, PREVIOUS, CLOSE_YOUTUBE }
 
-enum class ToggleTarget { WIFI, HOTSPOT, BLUETOOTH, AIRPLANE, MOBILE_DATA, LOCATION, NFC, TORCH }
+enum class ToggleTarget { WIFI, HOTSPOT, BLUETOOTH, AIRPLANE, MOBILE_DATA, LOCATION, NFC, TORCH, BATTERY_SAVER }
 
 /**
  * Consequential actions (calls, messages, purchases, deletions) are NOT implemented in this

@@ -343,12 +343,15 @@ fun HomeScreen(
                 SimpleDateFormat("EEE, MMM", Locale.getDefault()).format(now),
                 Modifier.weight(1f),
             ) { onNavigate(Routes.TODAY) }
-            InfoCard(
-                "Mood", Icons.Filled.Favorite,
-                mood?.let { moodLabel(it.level) } ?: "—",
-                mood?.note?.takeIf { it.isNotBlank() } ?: if (mood == null) "Entry nahi" else "Aaj ka mood",
-                Modifier.weight(1f),
-            ) { onNavigate(Routes.MOOD) }
+            // ULTRON's own mood (derived from real signals: battery, network, command results), not the user's journal mood.
+            val ultronMood by androidx.compose.runtime.produceState(com.ultron.ai.domain.mood.UltronMood.OPTIMAL, turn.busy) {
+                while (true) {
+                    val b = c.deviceStatus.battery()
+                    value = com.ultron.ai.domain.mood.MoodEngine.moodFor(c.moodTracker.signals(System.currentTimeMillis(), b?.percent, b?.charging ?: false, c.deviceStatus.online(), turn.busy))
+                    kotlinx.coroutines.delay(10_000)
+                }
+            }
+            InfoCard("ULTRON Mood", Icons.Filled.Favorite, ultronMood.label, ultronMood.line, Modifier.weight(1f)) { onNavigate(Routes.MOOD) }
         }
         Spacer(Modifier.height(10.dp))
 

@@ -55,11 +55,24 @@ class DeviceActionRunner(
         try { return run(action) } finally { preConfirmed = false }
     }
 
-    override suspend fun run(action: UltronAction): ActionResult = when (action) {
+    /** Reports every real command outcome (used for ULTRON's own mood). */
+    var onOutcome: ((Boolean) -> Unit)? = null
+
+    override suspend fun run(action: UltronAction): ActionResult = runInner(action).also { try { onOutcome?.invoke(it.success) } catch (_: Exception) { } }
+
+    private suspend fun runInner(action: UltronAction): ActionResult = when (action) {
         is UltronAction.OpenApp -> openApp(action.appName)
         is UltronAction.YouTubeSearch -> youTubePlay(action.query)
         is UltronAction.OpenSystemSettings -> openSettings(action.target)
-        is UltronAction.SetToggle -> setToggle(action.target, action.on)
+        is UltronAction.SetToggle -> setToggle(action.target, action.on).let { r ->
+            if (action.target != ToggleTarget.BATTERY_SAVER || !r.success) r
+            else {
+                // Android's own PowerManager is the judge, not the tap.
+                delay(800)
+                val now = context.getSystemService(android.os.PowerManager::class.java)?.isPowerSaveMode
+                if (now == action.on) r else ActionResult(false, "Battery saver ka switch dabane ki koshish ki, par Android ne ${if (now == null) "sthiti nahi batayi" else if (now) "on dikhaya" else "off dikhaya"}. Aap check kar lo.")
+            }
+        }
         is UltronAction.SetAlarm -> setAlarm(action)
         is UltronAction.SetTimer -> setTimer(action.seconds)
         UltronAction.ShowAlarms -> showAlarms()
@@ -526,12 +539,13 @@ class DeviceActionRunner(
         ToggleTarget.LOCATION -> listOf(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS))
         ToggleTarget.NFC -> listOf(Intent(Settings.ACTION_NFC_SETTINGS))
         ToggleTarget.TORCH -> emptyList()
+        ToggleTarget.BATTERY_SAVER -> listOf(Intent(Settings.ACTION_BATTERY_SAVER_SETTINGS))
     }
 
     private fun label(t: ToggleTarget) = when (t) {
         ToggleTarget.WIFI -> "Wi-Fi"; ToggleTarget.HOTSPOT -> "Hotspot"; ToggleTarget.BLUETOOTH -> "Bluetooth"
         ToggleTarget.AIRPLANE -> "Airplane mode"; ToggleTarget.MOBILE_DATA -> "Mobile data"
-        ToggleTarget.LOCATION -> "Location"; ToggleTarget.NFC -> "NFC"; ToggleTarget.TORCH -> "Torch"
+        ToggleTarget.LOCATION -> "Location"; ToggleTarget.NFC -> "NFC"; ToggleTarget.TORCH -> "Torch"; ToggleTarget.BATTERY_SAVER -> "Battery saver"
     }
 
     private suspend fun setToggle(t: ToggleTarget, on: Boolean): ActionResult {

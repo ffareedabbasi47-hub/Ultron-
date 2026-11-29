@@ -51,6 +51,8 @@ class WeatherRepository(
     private val settings: SettingsRepository,
     private val client: OkHttpClient,
     private val diagnostics: DiagnosticsLog,
+    /** Real device location when permitted; takes priority over the typed city. */
+    private val location: (suspend () -> GeoPlace?)? = null,
 ) {
     private val _state = MutableStateFlow<WeatherState>(WeatherState.Idle)
     val state: StateFlow<WeatherState> = _state
@@ -67,15 +69,17 @@ class WeatherRepository(
     }
 
     suspend fun refresh() = lock.withLock {
-        val city = settings.settings.first().weatherCity.trim()
-        if (city.isEmpty()) { _state.value = WeatherState.Unavailable("Shehar set nahi hai. Mausam screen mein shehar likho.", canRetry = false); return@withLock }
-        if (!OpenMeteo.isValidCity(city)) { _state.value = WeatherState.Unavailable("Shehar ka naam sahi nahi lag raha.", canRetry = false); return@withLock }
+        val gps: GeoPlace? = try { location?.invoke() } catch (_: Exception) { null }
+        val typed = settings.settings.first().weatherCity.trim()
+        val city = if (gps != null) "gps:${gps.name}" else typed
+        if (city.isEmpty()) { _state.value = WeatherState.Unavailable("Location allow karo ya shehar ka naam likho.", canRetry = false); return@withLock }
+        if (gps == null && !OpenMeteo.isValidCity(city)) { _state.value = WeatherState.Unavailable("Shehar ka naam sahi nahi lag raha.", canRetry = false); return@withLock }
         if (lastCity != city) { last = null }
         if (last == null) _state.value = WeatherState.Loading
         _state.value = withContext(Dispatchers.IO) {
             try {
                 val key = city.lowercase()
-                val place = places[key] ?: run {
+                val place = gps ?: places[key] ?: run {
                     val url = HttpUrl.Builder().scheme("https").host(OpenMeteo.GEOCODING_HOST).addPathSegments("v1/search")
                         .addQueryParameter("name", city).addQueryParameter("count", "1").addQueryParameter("language", "en").addQueryParameter("format", "json").build()
                     val body = get(url) ?: return@withContext fail("Mausam service ne jawab nahi diya.", true, city)
