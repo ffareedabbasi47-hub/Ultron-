@@ -86,6 +86,7 @@ class LiveSessionEngine(
     val voiceCallActive: Boolean get() = inCall
     @Volatile private var wokeForCall = false
     @Volatile private var callActivityMs = 0L
+    @Volatile private var lastCallSpeechMs = 0L
     @Volatile private var idleSleeping = false
     @Volatile private var cloudKeyOk = false
     /** Set after a call failed once: the rest of this session uses the normal pipeline. */
@@ -262,8 +263,11 @@ class LiveSessionEngine(
         var e = 0.0; for (v in frame) e += v.toDouble() * v
         val db = (10 * kotlin.math.log10(e / frame.size.coerceAtLeast(1) / (32768.0 * 32768.0) + 1e-10)).toFloat()
         _level.value = ((db + 60f) / 45f).coerceIn(0f, 1f)
-        val aec = cfg.fullDuplex && mic.info.value.aecEnabled
-        if (st == LiveState.SPEAKING && !aec) return
+        // Many phones (e.g. vivo/Funtouch) report the echo canceller as enabled but it does not remove the speaker sound,
+        // so ULTRON answered its own voice. While it speaks, and for a short tail after (speaker/room echo), the mic is not sent.
+        val t = now()
+        if (st == LiveState.SPEAKING) { lastCallSpeechMs = t; return }
+        if (t - lastCallSpeechMs < ECHO_TAIL_MS) return
         call?.sendMic(frame)
     }
 
@@ -618,3 +622,4 @@ class LiveSessionEngine(
 }
 
 private const val CALL_IDLE_SLEEP_MS = 90_000L
+private const val ECHO_TAIL_MS = 700L

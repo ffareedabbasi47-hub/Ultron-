@@ -217,3 +217,6 @@ Both GLBs have no skeleton/morphs, so the vertex shader now blends per-vertex we
 ## Update 28 (v30)
 - News: new Google News RSS provider (keyless, news-like queries only) between Gemini and DuckDuckGo (+GoogleNewsWireTest, 204 tests OK).
 - Gestures: page gestures verified still active in renders (state images differ); amplitudes raised so they are visible (speaking/listening/idle). Phone not tested.
+
+## Update 29 (v31)
+- Self-hearing (vivo): Live call now never sends mic while ULTRON speaks plus 700 ms tail, even if the phone reports AEC enabled (it often does not cancel). Trade-off: no voice barge-in while it speaks. Not device-tested.
