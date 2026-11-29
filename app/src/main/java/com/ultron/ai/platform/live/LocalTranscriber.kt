@@ -26,7 +26,16 @@ class LocalTranscriber(private val context: Context) {
     suspend fun transcribe(pcm: ShortArray, sampleRate: Int, languageTag: String = "en-IN"): Transcript {
         if (!isAvailable()) return Transcript.Failed("Bina Gemini key ke command samajhne ke liye Android 13+ ka voice recognition chahiye. Is phone par nahi mila.", false)
         return withContext(Dispatchers.Main) {
-            withTimeoutOrNull(15_000) { recognize(pcm, sampleRate, languageTag) } ?: Transcript.Failed("Voice recognition ne time par jawab nahi diya.", true)
+            val first = withTimeoutOrNull(15_000) { recognize(pcm, sampleRate, languageTag) } ?: return@withContext Transcript.Failed("Voice recognition ne time par jawab nahi diya.", true)
+            // Error 12/13 = this language pack is not installed for the recognizer (e.g. en-IN). Same audio, one retry with en-US (same recognizer, no extra upload).
+            if (first is Transcript.Failed && first.message.contains("(13)") || first is Transcript.Failed && first.message.contains("(12)")) {
+                if (languageTag != "en-US") {
+                    val second = withTimeoutOrNull(15_000) { recognize(pcm, sampleRate, "en-US") }
+                    if (second != null && second !is Transcript.Failed) return@withContext second
+                }
+                return@withContext Transcript.Failed("Voice recognition ka language pack phone par nahi hai. Settings → Google → Voice → Offline speech recognition me English download karo.", false)
+            }
+            first
         }
     }
 

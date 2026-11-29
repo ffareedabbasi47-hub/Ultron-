@@ -210,3 +210,6 @@ Both GLBs have no skeleton/morphs, so the vertex shader now blends per-vertex we
 - Live tools added: screen_click, screen_type, screen_scroll, screen_read, screen_task -> existing UltronAction runner (needs Accessibility service on; honest error otherwise; risky labels still ask confirmation).
 - Wake: after 90 s idle in a Live call, engine returns to armed wake (only if an on-phone detector exists). Not compiled/tested on device.
 - Open: wake detector still needs recordings or hey_ultron.onnx; no honest zero-setup offline detector exists.
+
+## Update 27 (v29)
+- "Voice recognition error (13)" = ERROR_LANGUAGE_UNAVAILABLE (en-IN pack missing). LocalTranscriber retries once with en-US; else clear message to download the English pack. Not compiled/device-tested.
