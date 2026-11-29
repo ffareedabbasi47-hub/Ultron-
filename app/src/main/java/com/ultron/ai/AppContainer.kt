@@ -224,6 +224,11 @@ class AppContainer(private val app: Application) {
                         else -> null
                     }
                 }
+                "screen_click" -> args["label"]?.trim()?.takeIf { it.isNotEmpty() }?.let { com.ultron.ai.domain.UltronAction.Click(it.take(60)) }
+                "screen_type" -> args["text"]?.takeIf { it.isNotEmpty() }?.let { com.ultron.ai.domain.UltronAction.TypeText(it.take(500)) }
+                "screen_scroll" -> com.ultron.ai.domain.UltronAction.Scroll(args["direction"]?.lowercase() != "up")
+                "screen_read" -> com.ultron.ai.domain.UltronAction.ReadScreen
+                "screen_task" -> args["goal"]?.trim()?.takeIf { it.isNotEmpty() }?.let { com.ultron.ai.domain.UltronAction.ScreenTask(it.take(300)) }
                 "remember" -> args["text"]?.trim()?.takeIf { it.isNotEmpty() }?.let { com.ultron.ai.domain.UltronAction.Remember(it.take(500)) }
                 "build_project" -> args["brief"]?.takeIf { it.isNotBlank() }?.let { com.ultron.ai.domain.UltronAction.BuildProject(it.take(600)) }
                 "set_reminder" -> args["text"]?.takeIf { it.isNotBlank() }?.let {

@@ -497,7 +497,7 @@ function render(dt){
     model.root.r=[S.bp,Math.sin(S.t*.45)*(S.embed?.05:.28)*mo+lk[0]*.12*mo,S.bq];
     const br=1+Math.sin(S.t*1.6)*(st==='speaking'?.006:.004)*mo;if(model.root.children&&model.root.children[0])model.root.children[0].s=[br,br,br];model.root.t=[model.bt[0],model.bt[1]+Math.sin(S.t*1.4)*.015*mo,model.bt[2]];}updateWorld(model?model.root:root,null);
   const asp=RT.w/RT.h,portrait=asp<.85;
-  let dist=S.dist*(S.embed?(portrait?.95:.68):(portrait?1.5:1.1))/Math.min(1,asp*1.15+.25)/SIZE_BOOST;
+  let dist=S.dist*(S.embed?(portrait?.95:.68):(portrait?1.5:1.1))/Math.min(1,asp*1.15+.25)/SIZE_BOOST/(model?1:1.2);
   // a loaded model must always be fully visible (head to feet, side to side), whatever the screen shape
   if(model&&model.fh){const tn=Math.tan(16*Math.PI/180);dist=Math.max(dist,(model.fh*0.5*FIT_MARGIN)/tn,(model.fw*0.5*FIT_MARGIN)/(tn*asp));}
   const eye=[Math.sin(S.yaw)*Math.cos(S.pitch)*dist,.2+Math.sin(S.pitch)*dist,Math.cos(S.yaw)*Math.cos(S.pitch)*dist];
@@ -557,7 +557,7 @@ canvas.addEventListener('wheel',e=>{e.preventDefault();S.dist=clamp(S.dist*(1+e.
 document.querySelectorAll('[data-state]').forEach(b=>b.addEventListener('click',()=>setState(b.dataset.state)));
 document.getElementById('quality').addEventListener('change',e=>{quality=e.target.value;});
 document.getElementById('reduced').addEventListener('change',e=>{S.reduced=e.target.checked;});
-if(matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches){S.reduced=true;document.getElementById('reduced').checked=true;}
+/* OS 'remove animations' (common on Android/battery saver) must not silently kill gestures; only the in-app Reduced motion switch does. */
 window.addEventListener('resize',()=>{});
 
 /* microphone (real input level) */

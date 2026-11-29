@@ -203,3 +203,10 @@ Both GLBs have no skeleton/morphs, so the vertex shader now blends per-vertex we
 - Research: DuckDuckGo HTML provider added between Gemini grounding and Wikipedia (keyless; own rate limit reported as quota, engine moves on). Parser unit-tested; not run against live DDG.
 - UI: quick actions/info cards/placeholder no longer clip (smaller type, ellipsis), per-card accent colours; new VIBRANT theme (default for unset installs); existing themes untouched.
 - set_mood Live tool: ULTRON decides its own mood (held 3 min). Gestures: both arms now animate with equal amplitude, different phase.
+
+## Update 26 (v28)
+- Gestures: root cause = page auto-enabled "reduced motion" from the phone's OS `prefers-reduced-motion` (Android animations off / battery saver), which zeroes all gestures. OS flag no longer applies; only the in-app switch does. (Render-verified earlier on software WebGL; not on a phone.)
+- Built-in ULTRON 3D framed 20% bigger (loaded GLBs unchanged: they are fit-clamped head-to-feet).
+- Live tools added: screen_click, screen_type, screen_scroll, screen_read, screen_task -> existing UltronAction runner (needs Accessibility service on; honest error otherwise; risky labels still ask confirmation).
+- Wake: after 90 s idle in a Live call, engine returns to armed wake (only if an on-phone detector exists). Not compiled/tested on device.
+- Open: wake detector still needs recordings or hey_ultron.onnx; no honest zero-setup offline detector exists.

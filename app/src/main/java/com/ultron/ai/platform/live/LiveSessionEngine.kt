@@ -85,6 +85,8 @@ class LiveSessionEngine(
     @Volatile private var inCall = false
     val voiceCallActive: Boolean get() = inCall
     @Volatile private var wokeForCall = false
+    @Volatile private var callActivityMs = 0L
+    @Volatile private var idleSleeping = false
     @Volatile private var cloudKeyOk = false
     /** Set after a call failed once: the rest of this session uses the normal pipeline. */
     @Volatile private var forceNormal = false
@@ -234,11 +236,20 @@ class LiveSessionEngine(
         ) + " This is a live phone-style voice call: answer in one or two short spoken sentences, start immediately, deep calm menacing delivery with audible measured breaths between phrases, no lists or markdown."
         val listener = object : LiveCall.Listener {
             override fun onReady() { publishDiag { it.copy(note = "Live call: connected") } }
-            override fun onSpeaking(speaking: Boolean) { move(if (speaking) LiveState.SPEAKING else LiveState.LISTENING) }
-            override fun onHeard(text: String) { _heard.value = text; if (_state.value == LiveState.LISTENING) move(LiveState.USER_SPEECH) }
+            override fun onSpeaking(speaking: Boolean) { callActivityMs = now(); move(if (speaking) LiveState.SPEAKING else LiveState.LISTENING) }
+            override fun onHeard(text: String) { callActivityMs = now(); _heard.value = text; if (_state.value == LiveState.LISTENING) move(LiveState.USER_SPEECH) }
             override fun onSaid(text: String) {}
             override fun onFailed(reason: String, retryable: Boolean) { callFailed(reason) }
-            override fun onEnded() { stop() }
+            override fun onEnded() { if (!idleSleeping) stop() }
+        }
+        // After the conversation goes quiet, drop back to the armed wake state (wake stays on; no manual restart).
+        // Only when an on-phone wake detector really exists, otherwise nothing could wake ULTRON again.
+        callActivityMs = now()
+        if (personal?.ready == true || onnx?.ready == true) scope.launch {
+            while (inCall) {
+                delay(2000)
+                if (inCall && _state.value == LiveState.LISTENING && now() - callActivityMs > CALL_IDLE_SLEEP_MS) { sleepAfterCall(); break }
+            }
         }
         // A session already running (typed chat) is reused: same socket, same context. Never a second session.
         if (c.isActive) c.attach(listener) else c.start(listener, prompt, s.cloudVoiceName, s.ttsVolume, s.fullDuplex)
@@ -543,6 +554,14 @@ class LiveSessionEngine(
 
     @Volatile private var lastOwnSpeechMs = 0L
 
+    private fun sleepAfterCall() {
+        diagnostics.log("live", "call idle: back to armed wake")
+        idleSleeping = true
+        try { mic.stop(); endCall(); restoreAudioRoute() } finally { idleSleeping = false }
+        synchronized(stateLock) { _state.value = LiveState.STARTING }
+        scope.launch { runStart() } // wokeForCall=false -> armed (wake-first) mode
+    }
+
     private fun endCall() { audioSession?.release(); if (inCall) { inCall = false; call?.stop() } }
 
     private fun onFatal(reason: String) {
@@ -597,3 +616,5 @@ class LiveSessionEngine(
         val STOP_WORDS = setOf("stop", "ruk", "ruko", "chup", "chup ho ja", "bas", "band karo", "ruk ja")
     }
 }
+
+private const val CALL_IDLE_SLEEP_MS = 90_000L
