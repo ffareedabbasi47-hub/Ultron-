@@ -226,10 +226,25 @@ const note=document.getElementById('note');
 if(!gl){note.textContent='WebGL2 is browser/device mein available nahi hai, isliye 3D avatar nahi dikha sakta.';note.className='note err';throw new Error('no webgl2');}
 
 const VS=`#version 300 es
-layout(location=0) in vec3 aP; layout(location=1) in vec3 aN; layout(location=2) in vec2 aUV;
+layout(location=0) in vec3 aP; layout(location=1) in vec3 aN; layout(location=2) in vec2 aUV; layout(location=3) in vec4 aW;
 uniform mat4 uM,uVP; uniform mat3 uNM;
+// Static-mesh gestures (the bundled GLBs have no skeleton): per-vertex weights aW = (shoulder, forearm, jaw, side) blend
+// rotations about the shoulder / elbow and a small jaw drop. All uniforms default to 0 = no deformation (built-in avatar untouched).
+uniform vec4 uGA,uGB,uGP,uGE;
 out vec3 vW,vN,vL; out vec2 vUV;
-void main(){vec4 w=uM*vec4(aP,1.);vW=w.xyz;vL=aP;vUV=aUV;vN=normalize(uNM*aN);gl_Position=uVP*w;}`;
+mat3 rx(float a){float c=cos(a),s=sin(a);return mat3(1.,0.,0.,0.,c,s,0.,-s,c);}
+mat3 rz(float a){float c=cos(a),s=sin(a);return mat3(c,s,0.,-s,c,0.,0.,0.,1.);}
+void main(){
+  vec3 p=aP,n=aN;
+  if(aW.x>0.||aW.y>0.||aW.z>0.){
+    vec4 g=aW.w>0.?uGA:uGB;
+    vec3 E=vec3(uGP.x+aW.w*uGE.x,uGE.y,uGE.z),S=vec3(uGP.x+aW.w*uGP.y,uGP.z,uGP.w);
+    mat3 Re=rx(g.z);vec3 p1=mix(p,Re*(p-E)+E,aW.y),n1=mix(n,Re*n,aW.y);
+    mat3 Rs=rz(g.y*aW.w)*rx(g.x);
+    p=mix(p1,Rs*(p1-S)+S,aW.x);n=mix(n1,Rs*n1,aW.x);
+    p.y-=uGE.w*aW.z;
+  }
+  vec4 w=uM*vec4(p,1.);vW=w.xyz;vL=aP;vUV=aUV;vN=normalize(uNM*n);gl_Position=uVP*w;}`;
 const FS=`#version 300 es
 precision highp float;
 in vec3 vW,vN,vL; in vec2 vUV; out vec4 o;
@@ -457,6 +472,21 @@ function frame(now){
 }
 // Visual size: SIZE_BOOST scales the framing distance (1.15 = ~15% bigger); FIT_MARGIN keeps head/feet/sides inside the screen (was 1.12).
 const SIZE_BOOST=1.15,FIT_MARGIN=1.05;
+/* Gesture targets per state (radians). Forearm flex / shoulder swing are negative = forward (towards the viewer).
+   Speaking: beat gestures scaled by the real speech amplitude (S.mouth); thinking: right hand up; listening/idle: relaxed sway. */
+function gestureStep(dt){
+  const mo=S.reduced?0:1,t=S.t,st=S.state,a=S.mouth||0,ov=S.gOverride;
+  let t_=[0,.04,0, 0,.04,0],j=a;                                   // [R: swing, abduct, flex, L: swing, abduct, flex]
+  if(st==='speaking'){const e1=.5+.5*Math.sin(t*2.3),e2=.5+.5*Math.sin(t*1.7+1.3),e3=Math.sin(t*1.1);
+    t_=[-(.06+.16*a*e1),.07+.05*a*e3,-(.32+.55*a*e1), -(.03+.07*a*e2),.05+.03*a*e3,-(.16+.30*a*e2)];}
+  else if(st==='thinking'){t_=[-.25,.05+.03*Math.sin(t*.7),-1.0, -.02,.04,-.14];}
+  else if(st==='listening'){t_=[-.04,.04,-.14+.03*Math.sin(t*.9), -.04,.04,-.12+.03*Math.sin(t*.8+1)];}
+  else {const sw=Math.sin(t*.6)*.015;t_=[sw,.035,-.06, -sw,.035,-.06];}
+  if(ov){t_=ov.slice(0,6);j=ov[6]||0;}
+  const G=S.gv||(S.gv=[0,0,0,0,0,0,0]);
+  for(let i=0;i<6;i++)G[i]=damp(G[i],t_[i]*(ov?1:mo),ov?30:7,dt);
+  G[6]=damp(G[6],Math.min(1,j)*(ov?1:mo>0?1:0),30,dt);
+}
 function render(dt){
   resize();animate(dt);if(model){const mo=S.reduced?0:1,st=S.state;
     // These bundled GLB models are STATIC meshes (no skeleton, no animation clips, no morph targets): there are no arms/jaw/lips to move.
@@ -481,6 +511,10 @@ function render(dt){
   gl.useProgram(PS.p);const u=PS.u;
   gl.uniformMatrix4fv(u.uVP,false,vp);gl.uniform3fv(u.uCam,eye);gl.uniform3fv(u.uAccent,S.accent);
   gl.uniform3fv(u.uLp,lp);gl.uniform3f(u.uLc,1,.3,.35);gl.uniform1f(u.uLi,.9+visor.mat.ei*.12);
+  if(model&&model.grig){gestureStep(dt);const G=model.grig,v=S.gv;
+    gl.uniform4f(u.uGP,G.cx,G.pdx,G.py,G.pz);gl.uniform4f(u.uGE,G.edx,G.ey,G.ez,v[6]*0.014*G.H);
+    gl.uniform4f(u.uGA,v[0],v[1],v[2],0);gl.uniform4f(u.uGB,v[3],v[4],v[5],0);}
+  else{gl.uniform4f(u.uGP,0,0,0,0);gl.uniform4f(u.uGE,0,0,0,0);gl.uniform4f(u.uGA,0,0,0,0);gl.uniform4f(u.uGB,0,0,0,0);}
   if(model){gl.disable(gl.CULL_FACE);}
   for(const n of (model?model.nodes:nodes)){if(!n.gl)continue;if(S.embed&&n.hud)continue;
     if(model){if(n.mat.ds)gl.disable(gl.CULL_FACE);else gl.enable(gl.CULL_FACE);}
@@ -626,6 +660,42 @@ const NC={SCALAR:1,VEC2:2,VEC3:3,VEC4:4,MAT4:16};
 // and look are unchanged; only the arm angle. Models whose arms already hang near the body are left untouched. ?relax=0 disables it.
 const RELAX_ARMS=new URLSearchParams(location.search).get('relax')!=='0';
 const RELAX_TARGET_DEG=16;
+const GESTURES=new URLSearchParams(location.search).get('gest')!=='0';
+/* Per-vertex weights for mesh-space arm gestures and a jaw drop. Fractions are of body height (both bundled models share this layout,
+   checked on renders). Skipped (and logged) when the mesh has a node transform, so the model then simply stays static. */
+function buildGestureRig(drawn){
+  try{
+    if(!GESTURES)return null;
+    for(const n of drawn){const w=n.world;for(let i=0;i<16;i++){if(Math.abs(w[i]-(i%5===0?1:0))>1e-4){console.log('gesture rig: skipped (mesh has a transform)');return null;}}}
+    let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9,zs=0,zn=0;
+    for(const n of drawn){const P=n.P;for(let i=0;i<P.length;i+=3){if(P[i]<x0)x0=P[i];if(P[i]>x1)x1=P[i];if(P[i+1]<y0)y0=P[i+1];if(P[i+1]>y1)y1=P[i+1];zs+=P[i+2];zn++;}}
+    const H=y1-y0,cx=(x0+x1)/2,zc=zs/Math.max(1,zn);if(!(H>0))return null;
+    const sm=(t)=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t);};
+    const py=y0+0.795*H,pdx=0.125*H,ye=y0+0.60*H;
+    const ym=y0+0.912*H,yc=y0+0.880*H;                       // mouth line / chin bottom
+    // elbow + shoulder centres measured from the mesh itself
+    let eu=0,ez=0,en=0,su=0,sz=0,sn=0;
+    for(const n of drawn){const P=n.P;for(let i=0;i<P.length;i+=3){const u=Math.abs(P[i]-cx),y=P[i+1];
+      if(u<0.14*H||u>0.30*H)continue;
+      if(Math.abs(y-ye)<0.012*H){eu+=u;ez+=P[i+2];en++;}
+      if(Math.abs(y-(py-0.02*H))<0.012*H){su+=u;sz+=P[i+2];sn++;}}}
+    const g={H,cx,pdx:sn?su/sn:pdx,py,pz:sn?sz/sn:zc,edx:en?eu/en:pdx+0.05*H,ey:ye,ez:en?ez/en:zc};
+    let nw=0,nj=0;
+    for(const n of drawn){const P=n.P,cnt=P.length/3,W=new Float32Array(cnt*4);
+      for(let k=0;k<cnt;k++){const x=P[k*3],y=P[k*3+1],z=P[k*3+2],dx=x-cx,u=Math.abs(dx),side=dx<0?-1:1;
+        // arm: upper part = original shoulder falloff; lower part (forearm/hand) follows fully
+        const upper=sm((u-0.115*H)/(0.10*H))*sm((y-(y0+0.30*H))/(0.12*H));
+        const lower=sm((u-0.14*H)/(0.03*H))*sm((y-(y0+0.20*H))/(0.05*H))*sm((z-(g.pz-0.10*H))/(0.03*H))*(y<py?1:0);
+        const ws=Math.max(upper,lower),we=lower*sm((ye-y)/(0.11*H));
+        // jaw: front face plate between the chin line and the mouth line, centre columns only
+        const jw=sm((ym-y)/(0.010*H))*(1-sm((yc+0.010*H-y)/(0.010*H)))*(1-sm((u-0.05*H)/(0.015*H)))*sm((z-(zc+0.005*H))/(0.02*H));
+        W[k*4]=ws;W[k*4+1]=we;W[k*4+2]=jw;W[k*4+3]=side;if(ws>0)nw++;if(jw>0)nj++;}
+      const gl2=n.gl;gl.bindVertexArray(gl2.vao);const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,W,gl.STATIC_DRAW);
+      gl.enableVertexAttribArray(3);gl.vertexAttribPointer(3,4,gl.FLOAT,false,0,0);gl2.bufs.push(b);gl.bindVertexArray(null);}
+    console.log('gesture rig: arm verts '+nw+', jaw verts '+nj+', elbow u '+(g.edx/H).toFixed(3)+'H');
+    return g;
+  }catch(e){console.log('gesture rig failed: '+e.message);return null;}
+}
 function relaxArms(drawn,vmin,vmax){
   try{
     if(!RELAX_ARMS)return;
@@ -772,12 +842,13 @@ async function loadGLB(buf){
   (function upd(n,pm){const l=n.local||M.ident();n.world=pm?M.mul(pm,l):l;for(const c of n.children)upd(c,n.world);})(mroot,null);
   for(const n of drawn){const P=n.P;for(let i=0;i<P.length;i+=3){const w=M.point(n.world,[P[i],P[i+1],P[i+2]]);for(let c=0;c<3;c++){if(w[c]<vmin[c])vmin[c]=w[c];if(w[c]>vmax[c])vmax[c]=w[c];}}}
   relaxArms(drawn,vmin,vmax);
+  const grig=buildGestureRig(drawn);
   for(const n of drawn){n.P=null;n.N=null;}
   const ext=[vmax[0]-vmin[0],vmax[1]-vmin[1],vmax[2]-vmin[2]];
   if(!isFinite(ext[0]+ext[1]+ext[2])||Math.max(...ext)<=0)throw new Error('Model ka size invalid hai');
   const k=Math.min(3.4/(ext[1]||1),4.6/(ext[0]||1),4.6/(ext[2]||1));
   const ctr=[(vmin[0]+vmax[0])/2,(vmin[1]+vmax[1])/2,(vmin[2]+vmax[2])/2];
-  const nm={nodes:drawn,root:{name:'FitRoot',t:[-ctr[0]*k,-.6-ctr[1]*k,-ctr[2]*k],r:[0,0,0],s:[k,k,k],children:[mroot],world:M.ident(),gl:null},texs,bt:[-ctr[0]*k,-.6-ctr[1]*k,-ctr[2]*k],tris,verts,fh:ext[1]*k,fw:Math.max(ext[0],ext[2])*k};
+  const nm={nodes:drawn,root:{name:'FitRoot',t:[-ctr[0]*k,-.6-ctr[1]*k,-ctr[2]*k],r:[0,0,0],s:[k,k,k],children:[mroot],world:M.ident(),gl:null},texs,bt:[-ctr[0]*k,-.6-ctr[1]*k,-ctr[2]*k],tris,verts,fh:ext[1]*k,fw:Math.max(ext[0],ext[2])*k,grig};
   // node.local is used by updateWorld below
   return nm;
 }
@@ -831,6 +902,7 @@ window.UltronAvatar={
   setExpression(n){S.exprName=(n&&EXPR[n])?n:null;},
   expressions:()=>Object.keys(EXPR),
   beat(v){S.pulse=clamp(+v||0,0,1);},
+  _gesture(o){S.gOverride=o||null;},
   setMouth(v){S.mouthExtern=v===null?null:clamp(+v||0,0,1);},
   setMouthShape(v){S.shapeT=clamp(+v||0,-1,1);},
   setMouthFrame(o,sh){S.mouthExtern=clamp(+o||0,0,1);S.shapeT=clamp(+sh||0,-1,1);},

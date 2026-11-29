@@ -194,3 +194,6 @@ Results-page fallback means the video id was not found. Parser now also reads lo
 - Location: DeviceLocation + WeatherRepository location param; permission button on Mausam screen.
 - IncomingCallAnnouncer: caller name/number (needs READ_CALL_LOG + READ_CONTACTS).
 Tests 193/193 JVM; Android code NOT compiled here.
+
+## Update 24 (v26) - avatar gestures + jaw lip-sync on the static GLBs
+Both GLBs have no skeleton/morphs, so the vertex shader now blends per-vertex weights (shoulder, forearm, jaw) computed once at load from body-height fractions: arm swing/abduction/forearm flex per state (speaking beat gestures scaled by real audio amplitude, thinking = right hand raised, listening/idle = relaxed sway) and a front-faceplate jaw drop driven by the same mouth value that LiveCall computes from the Live output audio (RMS). No fingers, no phoneme shapes. Verified on headless software-WebGL renders only (both models); not on a phone GPU. ?gest=0 disables.
