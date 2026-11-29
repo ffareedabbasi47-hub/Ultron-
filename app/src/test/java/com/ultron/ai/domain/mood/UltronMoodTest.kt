@@ -29,3 +29,15 @@ class MoodTrackerTest {
         org.junit.Assert.assertEquals(9L, t.signals(600_000, 80, false, true, false).idleMinutes)
     }
 }
+
+class MoodChoiceTest {
+    @org.junit.Test fun namesParse() {
+        org.junit.Assert.assertEquals(UltronMood.ANGRY, parseMoodName("Gussa")); org.junit.Assert.assertEquals(UltronMood.OPTIMAL, parseMoodName("normal"))
+        org.junit.Assert.assertNull(parseMoodName("dancing"))
+    }
+    @org.junit.Test fun chosenMoodHoldsThenExpires() {
+        val t = MoodTracker(0); t.choose(UltronMood.ANGRY, 1000, 60_000)
+        org.junit.Assert.assertEquals(UltronMood.ANGRY, t.effective(30_000, UltronMood.OPTIMAL))
+        org.junit.Assert.assertEquals(UltronMood.OPTIMAL, t.effective(70_000, UltronMood.OPTIMAL))
+    }
+}

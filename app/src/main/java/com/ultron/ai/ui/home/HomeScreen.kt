@@ -65,6 +65,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
@@ -321,9 +322,9 @@ fun HomeScreen(
 
         // Quick actions
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            QuickAction("Gaane", Icons.Filled.MusicNote, Modifier.weight(1f)) { onNavigate(Routes.GAANE) }
-            QuickAction("Padhai", Icons.Filled.MenuBook, Modifier.weight(1f)) { onNavigate(Routes.chat(study = true)) }
-            QuickAction("Journal", Icons.Filled.Edit, Modifier.weight(1f)) { onNavigate(Routes.JOURNAL) }
+            QuickAction("Gaane", Icons.Filled.MusicNote, Modifier.weight(1f), UltronColors.Magenta) { onNavigate(Routes.GAANE) }
+            QuickAction("Padhai", Icons.Filled.MenuBook, Modifier.weight(1f), UltronColors.Cyan) { onNavigate(Routes.chat(study = true)) }
+            QuickAction("Journal", Icons.Filled.Edit, Modifier.weight(1f), UltronColors.Gold) { onNavigate(Routes.JOURNAL) }
         }
         Spacer(Modifier.height(10.dp))
 
@@ -335,23 +336,23 @@ fun HomeScreen(
                 is WeatherState.Unavailable -> "—" to "Data nahi"
                 WeatherState.Idle -> "—" to "Data nahi"
             }
-            InfoCard("Mausam", Icons.Filled.Cloud, wTitle, wSub, Modifier.weight(1f)) { onNavigate(Routes.WEATHER) }
+            InfoCard("Mausam", Icons.Filled.Cloud, wTitle, wSub, Modifier.weight(1f), UltronColors.Cyan) { onNavigate(Routes.WEATHER) }
             val now = remember { Date() }
             InfoCard(
                 "Aaj", Icons.Filled.CalendarToday,
                 SimpleDateFormat("d", Locale.getDefault()).format(now),
                 SimpleDateFormat("EEE, MMM", Locale.getDefault()).format(now),
-                Modifier.weight(1f),
+                Modifier.weight(1f), UltronColors.Gold,
             ) { onNavigate(Routes.TODAY) }
             // ULTRON's own mood (derived from real signals: battery, network, command results), not the user's journal mood.
             val ultronMood by androidx.compose.runtime.produceState(com.ultron.ai.domain.mood.UltronMood.OPTIMAL, turn.busy) {
                 while (true) {
                     val b = c.deviceStatus.battery()
-                    value = com.ultron.ai.domain.mood.MoodEngine.moodFor(c.moodTracker.signals(System.currentTimeMillis(), b?.percent, b?.charging ?: false, c.deviceStatus.online(), turn.busy))
+                    value = c.moodTracker.effective(System.currentTimeMillis(), com.ultron.ai.domain.mood.MoodEngine.moodFor(c.moodTracker.signals(System.currentTimeMillis(), b?.percent, b?.charging ?: false, c.deviceStatus.online(), turn.busy)))
                     kotlinx.coroutines.delay(10_000)
                 }
             }
-            InfoCard("ULTRON Mood", Icons.Filled.Favorite, ultronMood.label, ultronMood.line, Modifier.weight(1f)) { onNavigate(Routes.MOOD) }
+            InfoCard("ULTRON Mood", Icons.Filled.Favorite, ultronMood.label, ultronMood.line, Modifier.weight(1f), when (ultronMood) { com.ultron.ai.domain.mood.UltronMood.ANGRY, com.ultron.ai.domain.mood.UltronMood.IRRITATED -> Color(0xFFFF5A5F); com.ultron.ai.domain.mood.UltronMood.EXHAUSTED -> UltronColors.Gold; com.ultron.ai.domain.mood.UltronMood.OPTIMAL, com.ultron.ai.domain.mood.UltronMood.CHARGED -> UltronColors.Green; else -> UltronColors.Magenta }) { onNavigate(Routes.MOOD) }
         }
         Spacer(Modifier.height(10.dp))
 
@@ -359,7 +360,7 @@ fun HomeScreen(
         ComposerBar(
             value = draft,
             onValueChange = { draft = it },
-            placeholder = "ULTRON se kuch bhi poochho...",
+            placeholder = "ULTRON se poochho...",
             busy = turn.busy,
             onStop = { c.stt.cancel(); c.turns.cancel() },
             onSend = {
@@ -397,25 +398,25 @@ private fun TopBar(onMenu: () -> Unit, onBell: () -> Unit, onAvatar: () -> Unit)
 }
 
 @Composable
-private fun QuickAction(label: String, icon: ImageVector, modifier: Modifier, onClick: () -> Unit) {
+private fun QuickAction(label: String, icon: ImageVector, modifier: Modifier, tint: Color = UltronColors.TextHi, onClick: () -> Unit) {
     GlassCard(modifier.height(44.dp), onClick = onClick, shape = RoundedCornerShape(22.dp)) {
-        Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
-            Icon(icon, null, tint = UltronColors.TextHi, modifier = Modifier.size(22.dp))
-            Spacer(Modifier.width(8.dp))
-            Text(label, style = MaterialTheme.typography.titleMedium, maxLines = 1)
+        Row(Modifier.fillMaxSize().padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+            Icon(icon, null, tint = tint, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(5.dp))
+            Text(label, style = MaterialTheme.typography.titleMedium.copy(fontSize = 14.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
 
 @Composable
-private fun InfoCard(title: String, icon: ImageVector, value: String, sub: String, modifier: Modifier, onClick: () -> Unit) {
+private fun InfoCard(title: String, icon: ImageVector, value: String, sub: String, modifier: Modifier, accent: Color = UltronColors.Cyan, onClick: () -> Unit) {
     GlassCard(modifier.height(88.dp), onClick = onClick, shape = RoundedCornerShape(22.dp)) {
         Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalArrangement = Arrangement.SpaceBetween) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Icon(icon, null, tint = UltronColors.TextLo, modifier = Modifier.size(18.dp))
-                Text(title, style = MaterialTheme.typography.bodyMedium, color = UltronColors.TextLo, maxLines = 1)
+                Icon(icon, null, tint = accent, modifier = Modifier.size(18.dp))
+                Text(title, style = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.sp), color = UltronColors.TextLo, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            Text(value, style = MaterialTheme.typography.headlineMedium.copy(fontSize = 24.sp, fontWeight = FontWeight.Bold), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(value, style = MaterialTheme.typography.headlineMedium.copy(fontSize = 22.sp, fontWeight = FontWeight.Bold), color = accent, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(sub, style = MaterialTheme.typography.bodyMedium, color = UltronColors.TextLo, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }

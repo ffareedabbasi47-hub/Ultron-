@@ -40,6 +40,21 @@ fun WakeEnrollSection(settings: UltronSettings, update: ((UltronSettings) -> Ult
     val liveOn = c.live.isActive
 
     SectionLabel("Wake words — Hey / Hello / Wake up ULTRON (offline, free)")
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val wakeReady = WakePhrase.entries.any { (sets[it]?.size ?: 0) >= 3 } || c.onnxWake.hasModelFiles()
+    var wakeNote by remember { mutableStateOf<String?>(null) }
+    GlassCard(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = {
+                update { it.copy(wakePersonal = true) }
+                wakeNote = if (!wakeReady) "Wake word ON kar diya, par detect karne ke liye neeche kam se kam ek phrase ki recording (ya wake model) chahiye. Abhi kuch detect nahi hoga."
+                else if (c.live.isActive) "Wake word pehle se background me chalu hai."
+                else if (com.ultron.ai.platform.live.LiveSessionService.start(ctx)) "Wake word background me chalu ho gaya. Notification me Stop se band hota hai; app khulte hi ye apne aap chalu ho jaata hai."
+                else "Android ne background service start nahi karne diya. App kholkar dobara dabao."
+            }, modifier = Modifier.fillMaxWidth()) { Text("Wake word chalu karo (hamesha background me)") }
+            wakeNote?.let { Text(it, color = UltronColors.TextLo, style = MaterialTheme.typography.bodyMedium) }
+        }
+    }
     GlassCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(

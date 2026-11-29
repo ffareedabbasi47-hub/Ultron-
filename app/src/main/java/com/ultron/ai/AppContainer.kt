@@ -131,7 +131,7 @@ class AppContainer(private val app: Application) {
     val webSearch: com.ultron.ai.platform.live.WebSearch = com.ultron.ai.platform.live.WebSearch(settings, http, diagnostics)
     /** Research is independent of the Live session: Google Search grounding first, Wikipedia as the second, keyless provider. */
     val research: com.ultron.ai.domain.research.ResearchEngine = com.ultron.ai.domain.research.ResearchEngine(
-        listOf(com.ultron.ai.platform.live.GeminiGroundingProvider(webSearch), com.ultron.ai.platform.live.WikipediaProvider(http)),
+        listOf(com.ultron.ai.platform.live.GeminiGroundingProvider(webSearch), com.ultron.ai.platform.live.DuckDuckGoProvider(http), com.ultron.ai.platform.live.WikipediaProvider(http)),
     )
     /** Real facts about this phone for the Capability Registry. */
     /** Real connectivity (an active network that reports internet capability). True when the check itself is unavailable. */
@@ -244,7 +244,7 @@ class AppContainer(private val app: Application) {
             } else if (name == "my_capabilities") {
                 val st = com.ultron.ai.domain.CapabilityRegistry.evaluate(capabilityEnv())
                 com.ultron.ai.domain.CapabilityRegistry.describe(st, com.ultron.ai.domain.CapabilityRegistry.focusFor(args["topic"].orEmpty()))
-            } else if (name == "device_status") deviceStatus.summary() else if (name == "stop_listening") "ok" else if (action == null) "not supported or invalid arguments" else if (action is com.ultron.ai.domain.UltronAction.CallContact || action is com.ultron.ai.domain.UltronAction.CallNumber || action is com.ultron.ai.domain.UltronAction.SendMessage || action is com.ultron.ai.domain.UltronAction.SetAlarm) (if (!toolDedupe.allow(action.toString(), System.currentTimeMillis())) "ALREADY DONE a moment ago. Do NOT repeat it; tell the user it was already done." else actions.runPreConfirmed(action).message) else actions.run(action).message
+            } else if (name == "set_mood") (com.ultron.ai.domain.mood.parseMoodName(args["mood"].orEmpty())?.let { moodTracker.choose(it, System.currentTimeMillis()); "mood set to ${it.label} for 3 minutes" } ?: "unknown mood; use angry, annoyed, normal, calm, focused, tired or charged") else if (name == "device_status") deviceStatus.summary() else if (name == "stop_listening") "ok" else if (action == null) "not supported or invalid arguments" else if (action is com.ultron.ai.domain.UltronAction.CallContact || action is com.ultron.ai.domain.UltronAction.CallNumber || action is com.ultron.ai.domain.UltronAction.SendMessage || action is com.ultron.ai.domain.UltronAction.SetAlarm) (if (!toolDedupe.allow(action.toString(), System.currentTimeMillis())) "ALREADY DONE a moment ago. Do NOT repeat it; tell the user it was already done." else actions.runPreConfirmed(action).message) else actions.run(action).message
         },
         onMouth = { cloudVoice.pushExternalMouth(it) },
         onFirstAudioMs = { latency.recordFirstAudio(it) },

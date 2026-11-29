@@ -1,5 +1,17 @@
 package com.ultron.ai.domain.mood
 
+/** Names the model may use for its own mood (English or Hinglish). Unknown names are rejected, never guessed. */
+fun parseMoodName(name: String): UltronMood? = when (name.trim().lowercase().replace(' ', '_')) {
+    "angry", "gussa", "gussa_me" -> UltronMood.ANGRY
+    "annoyed", "irritated", "naraaz", "upset" -> UltronMood.IRRITATED
+    "normal", "optimal", "happy", "khush", "theek" -> UltronMood.OPTIMAL
+    "calm", "shaant" -> UltronMood.CALM
+    "focused", "focus" -> UltronMood.FOCUSED
+    "tired", "exhausted", "thaka" -> UltronMood.EXHAUSTED
+    "charged", "energetic", "taaza" -> UltronMood.CHARGED
+    else -> null
+}
+
 enum class UltronMood(val label: String, val line: String) {
     OPTIMAL("Optimal", "Sab system theek"),
     CALM("Shaant", "Aaram se sun raha"),
@@ -40,6 +52,14 @@ object MoodEngine {
 class MoodTracker(private val startMs: Long = System.currentTimeMillis()) {
     private val events = ArrayDeque<Pair<Long, Boolean>>()
     @Volatile private var lastMs = startMs
+
+    private var chosen: UltronMood? = null
+    private var chosenUntil = 0L
+
+    /** ULTRON (the Live model) may decide its own mood; it holds for [holdMs] and then the signal-derived mood takes over again. */
+    @Synchronized fun choose(mood: UltronMood, nowMs: Long, holdMs: Long = 3 * 60_000L) { chosen = mood; chosenUntil = nowMs + holdMs }
+
+    @Synchronized fun effective(nowMs: Long, derived: UltronMood): UltronMood = chosen?.takeIf { nowMs < chosenUntil } ?: derived
 
     @Synchronized fun record(success: Boolean, nowMs: Long) { events.addLast(nowMs to success); lastMs = nowMs; trim(nowMs) }
 

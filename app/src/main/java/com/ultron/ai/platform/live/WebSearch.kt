@@ -97,3 +97,24 @@ class WikipediaProvider(private val http: OkHttpClient) : com.ultron.ai.domain.r
         } catch (e: IOException) { com.ultron.ai.domain.research.ProviderOutcome.Transient("internet nahi") }
     }
 }
+
+/** Keyless general-web fallback (DuckDuckGo HTML results). Its own rate limit is reported as quota so the engine moves on. */
+class DuckDuckGoProvider(private val http: OkHttpClient) : com.ultron.ai.domain.research.SearchProvider {
+    override val name = "DuckDuckGo"
+    override suspend fun search(query: String): com.ultron.ai.domain.research.ProviderOutcome = withContext(Dispatchers.IO) {
+        try {
+            val req = Request.Builder().url(com.ultron.ai.domain.research.DuckDuckGoWire.url(query))
+                .header("User-Agent", "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/124 Mobile Safari/537.36").build()
+            http.newBuilder().callTimeout(20, TimeUnit.SECONDS).build().newCall(req).execute().use { r ->
+                val html = r.body?.string().orEmpty()
+                when {
+                    r.code == 429 || r.code == 202 || com.ultron.ai.domain.research.DuckDuckGoWire.isRateLimited(html) -> com.ultron.ai.domain.research.ProviderOutcome.Quota("DuckDuckGo rate limit")
+                    r.code >= 500 -> com.ultron.ai.domain.research.ProviderOutcome.Transient("DuckDuckGo HTTP ${r.code}")
+                    !r.isSuccessful -> com.ultron.ai.domain.research.ProviderOutcome.Failed("DuckDuckGo HTTP ${r.code}")
+                    else -> com.ultron.ai.domain.research.DuckDuckGoWire.parse(html)?.let { com.ultron.ai.domain.research.ProviderOutcome.Ok(it) }
+                        ?: com.ultron.ai.domain.research.ProviderOutcome.Failed("DuckDuckGo par result nahi mila")
+                }
+            }
+        } catch (e: IOException) { com.ultron.ai.domain.research.ProviderOutcome.Transient("internet nahi") }
+    }
+}

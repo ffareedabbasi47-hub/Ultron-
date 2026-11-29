@@ -197,3 +197,9 @@ Tests 193/193 JVM; Android code NOT compiled here.
 
 ## Update 24 (v26) - avatar gestures + jaw lip-sync on the static GLBs
 Both GLBs have no skeleton/morphs, so the vertex shader now blends per-vertex weights (shoulder, forearm, jaw) computed once at load from body-height fractions: arm swing/abduction/forearm flex per state (speaking beat gestures scaled by real audio amplitude, thinking = right hand raised, listening/idle = relaxed sway) and a front-faceplate jaw drop driven by the same mouth value that LiveCall computes from the Live output audio (RMS). No fingers, no phoneme shapes. Verified on headless software-WebGL renders only (both models); not on a phone GPU. ?gest=0 disables.
+
+## Update 25 (v27)
+- Wake: one button "Wake word chalu karo (hamesha background me)" (sets wakePersonal, starts the visible service). Detection still needs a phrase recording or the ONNX model: no untrained detector exists.
+- Research: DuckDuckGo HTML provider added between Gemini grounding and Wikipedia (keyless; own rate limit reported as quota, engine moves on). Parser unit-tested; not run against live DDG.
+- UI: quick actions/info cards/placeholder no longer clip (smaller type, ellipsis), per-card accent colours; new VIBRANT theme (default for unset installs); existing themes untouched.
+- set_mood Live tool: ULTRON decides its own mood (held 3 min). Gestures: both arms now animate with equal amplitude, different phase.

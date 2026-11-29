@@ -53,7 +53,7 @@ fun ComposerBar(
         TextField(
             value = value,
             onValueChange = onValueChange,
-            placeholder = { Text(placeholder, color = UltronColors.TextLo.copy(alpha = 0.7f), maxLines = 1) },
+            placeholder = { Text(placeholder, color = UltronColors.TextLo.copy(alpha = 0.7f), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) },
             modifier = Modifier.weight(1f),
             maxLines = 4,
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
