@@ -213,3 +213,7 @@ Both GLBs have no skeleton/morphs, so the vertex shader now blends per-vertex we
 
 ## Update 27 (v29)
 - "Voice recognition error (13)" = ERROR_LANGUAGE_UNAVAILABLE (en-IN pack missing). LocalTranscriber retries once with en-US; else clear message to download the English pack. Not compiled/device-tested.
+
+## Update 28 (v30)
+- News: new Google News RSS provider (keyless, news-like queries only) between Gemini and DuckDuckGo (+GoogleNewsWireTest, 204 tests OK).
+- Gestures: page gestures verified still active in renders (state images differ); amplitudes raised so they are visible (speaking/listening/idle). Phone not tested.

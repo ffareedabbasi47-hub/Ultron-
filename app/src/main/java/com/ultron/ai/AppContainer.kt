@@ -131,7 +131,7 @@ class AppContainer(private val app: Application) {
     val webSearch: com.ultron.ai.platform.live.WebSearch = com.ultron.ai.platform.live.WebSearch(settings, http, diagnostics)
     /** Research is independent of the Live session: Google Search grounding first, Wikipedia as the second, keyless provider. */
     val research: com.ultron.ai.domain.research.ResearchEngine = com.ultron.ai.domain.research.ResearchEngine(
-        listOf(com.ultron.ai.platform.live.GeminiGroundingProvider(webSearch), com.ultron.ai.platform.live.DuckDuckGoProvider(http), com.ultron.ai.platform.live.WikipediaProvider(http)),
+        listOf(com.ultron.ai.platform.live.GeminiGroundingProvider(webSearch), com.ultron.ai.platform.live.GoogleNewsProvider(http), com.ultron.ai.platform.live.DuckDuckGoProvider(http), com.ultron.ai.platform.live.WikipediaProvider(http)),
     )
     /** Real facts about this phone for the Capability Registry. */
     /** Real connectivity (an active network that reports internet capability). True when the check itself is unavailable. */

@@ -118,3 +118,25 @@ class DuckDuckGoProvider(private val http: OkHttpClient) : com.ultron.ai.domain.
         } catch (e: IOException) { com.ultron.ai.domain.research.ProviderOutcome.Transient("internet nahi") }
     }
 }
+
+/** Keyless live headlines (Google News RSS). Refuses non-news questions so the engine moves on to the next provider. */
+class GoogleNewsProvider(private val http: OkHttpClient) : com.ultron.ai.domain.research.SearchProvider {
+    override val name = "Google News"
+    override suspend fun search(query: String): com.ultron.ai.domain.research.ProviderOutcome = withContext(Dispatchers.IO) {
+        if (!com.ultron.ai.domain.research.GoogleNewsWire.isNewsQuery(query)) return@withContext com.ultron.ai.domain.research.ProviderOutcome.Failed("news sawal nahi hai")
+        try {
+            val req = Request.Builder().url(com.ultron.ai.domain.research.GoogleNewsWire.url(query))
+                .header("User-Agent", "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/124 Mobile Safari/537.36").build()
+            http.newBuilder().callTimeout(20, TimeUnit.SECONDS).build().newCall(req).execute().use { r ->
+                val xml = r.body?.string().orEmpty()
+                when {
+                    r.code == 429 -> com.ultron.ai.domain.research.ProviderOutcome.Quota("Google News rate limit")
+                    r.code >= 500 -> com.ultron.ai.domain.research.ProviderOutcome.Transient("Google News HTTP ${r.code}")
+                    !r.isSuccessful -> com.ultron.ai.domain.research.ProviderOutcome.Failed("Google News HTTP ${r.code}")
+                    else -> com.ultron.ai.domain.research.GoogleNewsWire.parse(xml)?.let { com.ultron.ai.domain.research.ProviderOutcome.Ok(it) }
+                        ?: com.ultron.ai.domain.research.ProviderOutcome.Failed("Google News par headlines nahi mili")
+                }
+            }
+        } catch (e: IOException) { com.ultron.ai.domain.research.ProviderOutcome.Transient("internet nahi") }
+    }
+}
