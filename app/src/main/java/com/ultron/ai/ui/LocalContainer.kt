@@ -39,6 +39,7 @@ object Routes {
     const val TODAY = "today"
     const val WEATHER = "weather"
     const val GAANE = "gaane"
+    const val HOME_CONTROL = "homecontrol"
     const val VOICE = "voice"
     const val AI = "ai"
     const val GENERAL = "general"

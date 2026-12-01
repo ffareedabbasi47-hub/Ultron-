@@ -2,4 +2,8 @@
 <!-- Release: HTTPS only. A debug-only override for the emulator lives in src/debug/res/xml. -->
 <network-security-config>
     <base-config cleartextTrafficPermitted="false" />
+    <!-- ESP32 Maya Home box: its own Wi-Fi serves plain HTTP at a fixed local address. Nothing else is allowed cleartext. -->
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="false">192.168.4.1</domain>
+    </domain-config>
 </network-security-config>

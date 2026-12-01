@@ -196,6 +196,7 @@ fun AppRoot(settings: UltronSettings) {
                     composable(Routes.TODAY) { TodayScreen(back) }
                     composable(Routes.WEATHER) { WeatherScreen(settings, back, push) }
                     composable(Routes.GAANE) { GaaneScreen(back) }
+                    composable(Routes.HOME_CONTROL) { com.ultron.ai.ui.features.HomeControlScreen(back) }
                     composable(Routes.VOICE) { VoiceStudioScreen(settings, back) }
                     composable(Routes.AI) { AiScreen(settings, back) { push(Routes.CONNECT) } }
                     composable(Routes.GENERAL) { GeneralScreen(settings, back) }

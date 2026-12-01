@@ -48,10 +48,10 @@ fun EmptyState(title: String, body: String, modifier: Modifier = Modifier) {
 }
 
 @Composable
-fun LabeledField(value: String, onChange: (String) -> Unit, label: String, modifier: Modifier = Modifier, singleLine: Boolean = true, minLines: Int = 1) {
+fun LabeledField(value: String, onChange: (String) -> Unit, label: String, modifier: Modifier = Modifier, singleLine: Boolean = true, minLines: Int = 1, visualTransformation: androidx.compose.ui.text.input.VisualTransformation = androidx.compose.ui.text.input.VisualTransformation.None) {
     OutlinedTextField(
         value = value, onValueChange = onChange, label = { Text(label) },
-        modifier = modifier.fillMaxWidth(), singleLine = singleLine, minLines = minLines,
+        modifier = modifier.fillMaxWidth(), singleLine = singleLine, minLines = minLines, visualTransformation = visualTransformation,
     )
 }
 

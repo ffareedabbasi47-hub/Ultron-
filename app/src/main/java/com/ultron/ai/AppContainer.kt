@@ -167,6 +167,7 @@ class AppContainer(private val app: Application) {
     )
     private val callerAnnouncer = com.ultron.ai.platform.phone.IncomingCallAnnouncer(app, diagnostics, appScope) { text -> val k = tts.beginSpeech(0L); tts.enqueue(k, text); tts.endSpeech(k) }
     init { callerAnnouncer.start() }
+    val home = com.ultron.ai.platform.home.HomeController(app, http)
     val moodTracker = com.ultron.ai.domain.mood.MoodTracker()
     init { actions.onOutcome = { ok -> moodTracker.record(ok, System.currentTimeMillis()) }; batteryMonitor.start() }
 
@@ -246,6 +247,11 @@ class AppContainer(private val app: Application) {
                     is com.ultron.ai.domain.research.ResearchResult.Unavailable ->
                         "SEARCH FAILED, no provider worked: " + o.attempts.joinToString("; ") { "${it.provider} -> ${it.outcome}" } + ". Tell the user honestly that no research happened and why. Never invent results."
                 }
+            } else if (name == "home_switch") {
+                val st = args["state"]?.lowercase()
+                if (st != "on" && st != "off") "state 'on' ya 'off' do." else home.controlByName(args["name"].orEmpty(), st == "on")
+            } else if (name == "home_status") {
+                home.statusText()
             } else if (name == "my_capabilities") {
                 val st = com.ultron.ai.domain.CapabilityRegistry.evaluate(capabilityEnv())
                 com.ultron.ai.domain.CapabilityRegistry.describe(st, com.ultron.ai.domain.CapabilityRegistry.focusFor(args["topic"].orEmpty()))
