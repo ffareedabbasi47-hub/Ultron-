@@ -127,6 +127,7 @@ private data class MenuGroup(val title: String, val items: List<MenuItem>)
 private val menu = listOf(
     MenuGroup("", listOf(
         MenuItem("Home", Routes.HOME, Icons.Filled.Home),
+        MenuItem("ULTRON Home", Routes.HOME_CONTROL, Icons.Filled.Home),
         MenuItem("Yaadein", Routes.MEMORY, Icons.Filled.Psychology),
         MenuItem("Chat", Routes.chat(), Icons.Filled.Forum),
     )),

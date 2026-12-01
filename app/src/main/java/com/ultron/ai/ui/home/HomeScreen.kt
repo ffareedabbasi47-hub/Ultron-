@@ -327,8 +327,6 @@ fun HomeScreen(
             QuickAction("Padhai", Icons.Filled.MenuBook, Modifier.weight(1f), UltronColors.Cyan) { onNavigate(Routes.chat(study = true)) }
             QuickAction("Journal", Icons.Filled.Edit, Modifier.weight(1f), UltronColors.Gold) { onNavigate(Routes.JOURNAL) }
         }
-        Spacer(Modifier.height(8.dp))
-        QuickAction("ULTRON Home (switches)", Icons.Filled.Home, Modifier.fillMaxWidth(), UltronColors.Green) { onNavigate(Routes.HOME_CONTROL) }
         Spacer(Modifier.height(10.dp))
 
         // Info cards (all real data)

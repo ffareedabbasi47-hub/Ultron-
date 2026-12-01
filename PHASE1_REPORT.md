@@ -226,3 +226,4 @@ Both GLBs have no skeleton/morphs, so the vertex shader now blends per-vertex we
 
 ## Update 31 (v33)
 - ULTRON Home: ESP32 Maya Home box control. domain/home/HomeWire (+tests), platform/home/HomeController (Bearer password auth, requests bound to the phone Wi-Fi network so mobile data stays for Gemini, success only when the box status confirms), ui/features/HomeControlScreen (name 4 switches, toggle, all on/off), Live tools home_switch/home_status, Home quick action, cleartext allowed ONLY for 192.168.4.1. Not compiled / not tested with a real box. Password stored in private app SharedPreferences.
+- v34: ULTRON Home moved to the side menu right under Home (removed the Home-screen button).
