@@ -666,7 +666,7 @@ const GESTURES=new URLSearchParams(location.search).get('gest')!=='0';
 function buildGestureRig(drawn){
   try{
     if(!GESTURES)return null;
-    for(const n of drawn){const w=n.world;for(let i=0;i<16;i++){if(Math.abs(w[i]-(i%5===0?1:0))>1e-4){console.log('gesture rig: skipped (mesh has a transform)');return null;}}}
+    for(const n of drawn){const w=n.world;for(let i=0;i<16;i++){if(Math.abs(w[i]-(i%5===0?1:0))>1e-4){console.log('gesture rig: skipped (mesh has a transform)');emit('gesture','skipped: mesh has a transform');return null;}}}
     let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9,zs=0,zn=0;
     for(const n of drawn){const P=n.P;for(let i=0;i<P.length;i+=3){if(P[i]<x0)x0=P[i];if(P[i]>x1)x1=P[i];if(P[i+1]<y0)y0=P[i+1];if(P[i+1]>y1)y1=P[i+1];zs+=P[i+2];zn++;}}
     const H=y1-y0,cx=(x0+x1)/2,zc=zs/Math.max(1,zn);if(!(H>0))return null;
@@ -693,8 +693,9 @@ function buildGestureRig(drawn){
       const gl2=n.gl;gl.bindVertexArray(gl2.vao);const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,W,gl.STATIC_DRAW);
       gl.enableVertexAttribArray(3);gl.vertexAttribPointer(3,4,gl.FLOAT,false,0,0);gl2.bufs.push(b);gl.bindVertexArray(null);}
     console.log('gesture rig: arm verts '+nw+', jaw verts '+nj+', elbow u '+(g.edx/H).toFixed(3)+'H');
+    emit('gesture','ok arm='+nw+' jaw='+nj);
     return g;
-  }catch(e){console.log('gesture rig failed: '+e.message);return null;}
+  }catch(e){console.log('gesture rig failed: '+e.message);emit('gesture','failed: '+e.message);return null;}
 }
 function relaxArms(drawn,vmin,vmax){
   try{

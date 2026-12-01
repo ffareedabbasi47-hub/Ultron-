@@ -6,7 +6,7 @@ package com.ultron.ai.domain.live
  */
 class ToolDedupe(private val windowMs: Long = 90_000) {
     private val seen = HashMap<String, Long>()
-    private val ids = LinkedHashSet<String>()
+    private val ids = HashMap<String, Long>()
 
     /** @return true when this exact action may run now. */
     @Synchronized fun allow(signature: String, nowMs: Long): Boolean {
@@ -16,11 +16,15 @@ class ToolDedupe(private val windowMs: Long = 90_000) {
         return true
     }
 
-    /** A toolCall id is handled once, whatever the content. */
-    @Synchronized fun firstTimeId(id: String): Boolean {
+    /**
+     * A toolCall id is handled once while it is fresh (a re-sent frame of the SAME call). The server may reuse short ids such as
+     * "function-call-1" in later turns, so an id older than [idWindowMs] is a NEW call and must run (second call to the same person).
+     */
+    @Synchronized fun firstTimeId(id: String, nowMs: Long = System.currentTimeMillis(), idWindowMs: Long = 15_000): Boolean {
         if (id.isEmpty()) return true
-        if (!ids.add(id)) return false
-        if (ids.size > 64) ids.remove(ids.first())
+        ids.entries.removeAll { nowMs - it.value > idWindowMs }
+        if (ids.containsKey(id)) return false
+        ids[id] = nowMs
         return true
     }
 }

@@ -178,7 +178,7 @@ fun HomeScreen(
         micGranted = granted
         when (com.ultron.ai.domain.live.MicTapPolicy.action(c.live.state.value, granted)) {
             com.ultron.ai.domain.live.MicTapAction.IGNORE -> {}
-            com.ultron.ai.domain.live.MicTapAction.STOP -> com.ultron.ai.platform.live.LiveSessionService.stop(context)
+            com.ultron.ai.domain.live.MicTapAction.STOP -> if (c.live.canArmWake()) c.live.endLiveToWake() else com.ultron.ai.platform.live.LiveSessionService.stop(context)
             com.ultron.ai.domain.live.MicTapAction.START -> startLive() // start / resume / wake
             com.ultron.ai.domain.live.MicTapAction.REQUEST_PERMISSION -> {
                 val perms = buildList {

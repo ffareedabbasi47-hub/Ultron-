@@ -167,7 +167,7 @@ class AppContainer(private val app: Application) {
     )
     private val callerAnnouncer = com.ultron.ai.platform.phone.IncomingCallAnnouncer(app, diagnostics, appScope) { text -> val k = tts.beginSpeech(0L); tts.enqueue(k, text); tts.endSpeech(k) }
     init { callerAnnouncer.start() }
-    val home = com.ultron.ai.platform.home.HomeController(app, http)
+    val home = com.ultron.ai.platform.home.HomeController(app, http, appScope)
     val moodTracker = com.ultron.ai.domain.mood.MoodTracker()
     init { actions.onOutcome = { ok -> moodTracker.record(ok, System.currentTimeMillis()) }; batteryMonitor.start() }
 
@@ -250,6 +250,13 @@ class AppContainer(private val app: Application) {
             } else if (name == "home_switch") {
                 val st = args["state"]?.lowercase()
                 if (st != "on" && st != "off") "state 'on' ya 'off' do." else home.controlByName(args["name"].orEmpty(), st == "on")
+            } else if (name == "end_live") {
+                appScope.launch { kotlinx.coroutines.delay(1500); live.endLiveToWake() } // let the goodbye finish first
+                "Live ending now; wake word stays armed if available."
+            } else if (name == "home_scene") {
+                home.startScene(args["scene"].orEmpty(), args["speed"])
+            } else if (name == "home_scene_stop") {
+                home.stopScene()
             } else if (name == "home_status") {
                 home.statusText()
             } else if (name == "my_capabilities") {

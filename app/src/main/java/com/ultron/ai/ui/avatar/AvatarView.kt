@@ -101,6 +101,7 @@ fun AvatarView(
                 "ready" -> pageReady = true
                 "modelLoaded" -> onStatusState.value(AvatarStatus.Ready)
                 "error" -> onStatusState.value(AvatarStatus.Error(msg.ifBlank { "Avatar load nahi hua" }))
+                "gesture" -> container.diagnostics.log("avatar", "gesture rig: $msg")
             }
         }
     }

@@ -10,6 +10,10 @@ import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -21,7 +25,7 @@ data class HomeResult(val ok: Boolean, val message: String)
  * Wi-Fi network, so mobile data (Gemini) keeps working while the phone is joined to the box's no-internet Wi-Fi.
  * Every result reflects a real HTTP answer from the box; nothing is assumed.
  */
-class HomeController(private val context: Context, private val http: OkHttpClient) {
+class HomeController(private val context: Context, private val http: OkHttpClient, private val scope: kotlinx.coroutines.CoroutineScope) {
     private val prefs = context.getSharedPreferences("ultron_home", Context.MODE_PRIVATE)
     private val _switches = MutableStateFlow(HomeWire.decode(prefs.getString("switches", null)))
     val switches: StateFlow<List<HomeSwitch>> = _switches
@@ -87,6 +91,7 @@ class HomeController(private val context: Context, private val http: OkHttpClien
 
     /** Spoken/tool-facing name-based control. Unknown or ambiguous names are refused with the list of real names. */
     suspend fun controlByName(name: String, on: Boolean): String {
+        if (sceneJob != null) { sceneJob?.cancelAndJoin(); sceneJob = null; _scene.value = null }
         val list = _switches.value
         if (list.isEmpty()) return "Koi switch save nahi hai. User ko Home Control screen me switch ke naam daalne ko bolo."
         if (HomeWire.normalize(name) in setOf("all", "sab", "saare", "sabhi", "everything")) {
@@ -95,6 +100,46 @@ class HomeController(private val context: Context, private val http: OkHttpClien
         val sw = HomeWire.match(name, list) ?: return "Switch \"$name\" pakka nahi mila. Saved naam: ${list.joinToString { it.name }}. Kuch kiya nahi."
         val r = set(sw.relay, on)
         return if (r.ok) "${sw.name} ${if (on) "on" else "off"} ho gaya (box ne confirm kiya)." else "${sw.name} nahi badla: ${r.message}"
+    }
+
+    @Volatile private var sceneJob: kotlinx.coroutines.Job? = null
+    private val _scene = MutableStateFlow<String?>(null)
+    val scene: StateFlow<String?> = _scene
+
+    /** Start an animated party mood on the user's NAMED switches. Steps never faster than the safe minimum; auto-stops after 30 min or on repeated box errors. */
+    fun startScene(sceneName: String, speed: String?): String {
+        val list = _switches.value
+        if (list.isEmpty()) return "Koi switch save nahi hai, mahol nahi ban sakta. Home Control me naam daalo."
+        val sc = com.ultron.ai.domain.home.HomeScenes.parse(sceneName)
+            ?: return "Mahol \"$sceneName\" nahi hai. Ye hain: " + com.ultron.ai.domain.home.HomeScenes.Scene.values().joinToString { it.key }
+        val relays = list.map { it.relay }
+        val frames = com.ultron.ai.domain.home.HomeScenes.frames(sc, relays)
+        val step = com.ultron.ai.domain.home.HomeScenes.stepMs(speed)
+        sceneJob?.cancel()
+        _scene.value = sc.key
+        sceneJob = scope.launch {
+            var fails = 0; val t0 = System.currentTimeMillis(); var cur = emptySet<Int>(); var i = 0
+            while (isActive && System.currentTimeMillis() - t0 < com.ultron.ai.domain.home.HomeScenes.MAX_RUN_MS && fails < 3) {
+                val f = frames[i++ % frames.size]
+                var ok = true
+                for (rl in relays) { val want = rl in f; if (want != (rl in cur)) { if (!set(rl, want).ok) ok = false } }
+                if (ok) { cur = f; fails = 0 } else fails++
+                delay(step)
+            }
+            if (fails >= 3) { _scene.value = null; return@launch } // box unreachable: stop honestly (the screen shows the state)
+            allOffQuiet(relays); _scene.value = null
+        }
+        return "${sc.label} shuru (${step / 1000.0}s ke step). Band karne ko bolo \"mahol band\"."
+    }
+
+    private suspend fun allOffQuiet(relays: List<Int>) { for (r in relays) set(r, false) }
+
+    /** Stops the running mood and switches the named switches off. */
+    suspend fun stopScene(): String {
+        val job = sceneJob ?: return "Abhi koi mahol chal nahi raha."
+        job.cancelAndJoin(); sceneJob = null; _scene.value = null
+        val r = setAll(false)
+        return if (r.ok) "Mahol band, sab switch off (box ne confirm kiya)." else "Mahol ruk gaya par switch off confirm nahi hue: ${r.message}"
     }
 
     suspend fun statusText(): String {

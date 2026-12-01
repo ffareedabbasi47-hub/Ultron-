@@ -16,4 +16,5 @@ class ToolDedupeTest {
     @Test fun toolCallIdHandledOnce() {
         val d = ToolDedupe(); assertTrue(d.firstTimeId("a")); assertFalse(d.firstTimeId("a")); assertTrue(d.firstTimeId("b")); assertTrue(d.firstTimeId(""))
     }
+    @Test fun reusedIdLaterIsANewCall() { val d = ToolDedupe(); assertTrue(d.firstTimeId("c1", 0)); assertFalse(d.firstTimeId("c1", 5_000)); assertTrue(d.firstTimeId("c1", 20_000)) }
 }

@@ -227,3 +227,9 @@ Both GLBs have no skeleton/morphs, so the vertex shader now blends per-vertex we
 ## Update 31 (v33)
 - ULTRON Home: ESP32 Maya Home box control. domain/home/HomeWire (+tests), platform/home/HomeController (Bearer password auth, requests bound to the phone Wi-Fi network so mobile data stays for Gemini, success only when the box status confirms), ui/features/HomeControlScreen (name 4 switches, toggle, all on/off), Live tools home_switch/home_status, Home quick action, cleartext allowed ONLY for 192.168.4.1. Not compiled / not tested with a real box. Password stored in private app SharedPreferences.
 - v34: ULTRON Home moved to the side menu right under Home (removed the Home-screen button).
+
+## Update 32 (v35)
+- 2nd call to same person: tool-call id dedupe was permanent (server reuses short ids) -> now only 15 s window (+test).
+- Live no longer auto-sleeps after 90 s (removed); Live runs until the user stops it. Mic tap / new end_live tool end Live and return to armed wake mic when an on-phone detector exists (otherwise full stop). Wake detector still needs recordings or hey_ultron.onnx.
+- Gestures: page now reports rig status (ok/skipped/failed) into diagnostics (avatar log) to find the phone-side cause. Not yet resolved.
+- Home party moods: HomeScenes (chase/wave/blink/alternate/disco, min step 1.2 s, 30 min cap), tools home_scene / home_scene_stop, 222 tests OK. Not tested with a real box.

@@ -244,15 +244,6 @@ class LiveSessionEngine(
             override fun onFailed(reason: String, retryable: Boolean) { callFailed(reason) }
             override fun onEnded() { if (!idleSleeping) stop() }
         }
-        // After the conversation goes quiet, drop back to the armed wake state (wake stays on; no manual restart).
-        // Only when an on-phone wake detector really exists, otherwise nothing could wake ULTRON again.
-        callActivityMs = now()
-        if (personal?.ready == true || onnx?.ready == true) scope.launch {
-            while (inCall) {
-                delay(2000)
-                if (inCall && _state.value == LiveState.LISTENING && now() - callActivityMs > CALL_IDLE_SLEEP_MS) { sleepAfterCall(); break }
-            }
-        }
         // A session already running (typed chat) is reused: same socket, same context. Never a second session.
         if (c.isActive) c.attach(listener) else c.start(listener, prompt, s.cloudVoiceName, s.ttsVolume, s.fullDuplex)
     }
@@ -559,8 +550,17 @@ class LiveSessionEngine(
 
     @Volatile private var lastOwnSpeechMs = 0L
 
+    /** True when an on-phone wake detector exists, so the mic can fall back to low-power wake listening. */
+    fun canArmWake(): Boolean = personal?.ready == true || onnx?.ready == true
+
+    /** User/ULTRON ended the Live call: go back to armed wake (mic stays on only for wake detection) or stop fully if no detector exists. */
+    fun endLiveToWake() {
+        if (!inCall) return
+        if (canArmWake()) sleepAfterCall() else stop()
+    }
+
     private fun sleepAfterCall() {
-        diagnostics.log("live", "call idle: back to armed wake")
+        diagnostics.log("live", "live ended: back to armed wake")
         idleSleeping = true
         try { mic.stop(); endCall(); restoreAudioRoute() } finally { idleSleeping = false }
         synchronized(stateLock) { _state.value = LiveState.STARTING }
