@@ -21,6 +21,8 @@ import kotlinx.coroutines.withTimeoutOrNull
  * the Google recognizer may use the internet unless an offline language pack is installed; Roman (Hinglish) text works best with en-IN.
  */
 class LocalTranscriber(private val context: Context) {
+    @Volatile private var forceNetwork = false
+
     fun isAvailable(): Boolean = Build.VERSION.SDK_INT >= 33 && SpeechRecognizer.isRecognitionAvailable(context)
 
     suspend fun transcribe(pcm: ShortArray, sampleRate: Int, languageTag: String = "en-IN"): Transcript {
@@ -33,6 +35,13 @@ class LocalTranscriber(private val context: Context) {
                     val second = withTimeoutOrNull(15_000) { recognize(pcm, sampleRate, "en-US") }
                     if (second != null && second !is Transcript.Failed) return@withContext second
                 }
+                // The OFFLINE pack is missing on this phone: use the regular Google recognizer instead (needs internet; audio goes to Google's
+                // speech service, not to Gemini). Remembered so the offline attempts are not repeated.
+                if (!forceNetwork) {
+                    forceNetwork = true
+                    val net = withTimeoutOrNull(15_000) { recognize(pcm, sampleRate, languageTag) }
+                    if (net != null && net !is Transcript.Failed) return@withContext net
+                }
                 return@withContext Transcript.Failed("Voice recognition ka language pack phone par nahi hai. Settings → Google → Voice → Offline speech recognition me English download karo.", false)
             }
             first
@@ -40,7 +49,7 @@ class LocalTranscriber(private val context: Context) {
     }
 
     private suspend fun recognize(pcm: ShortArray, rate: Int, lang: String): Transcript = suspendCancellableCoroutine { cont ->
-        val rec = if (Build.VERSION.SDK_INT >= 33 && SpeechRecognizer.isOnDeviceRecognitionAvailable(context)) SpeechRecognizer.createOnDeviceSpeechRecognizer(context)
+        val rec = if (Build.VERSION.SDK_INT >= 33 && SpeechRecognizer.isOnDeviceRecognitionAvailable(context) && !forceNetwork) SpeechRecognizer.createOnDeviceSpeechRecognizer(context)
         else SpeechRecognizer.createSpeechRecognizer(context)
         val pipe = ParcelFileDescriptor.createPipe()
         var done = false
