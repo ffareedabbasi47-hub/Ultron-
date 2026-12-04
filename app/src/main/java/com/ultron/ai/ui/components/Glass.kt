@@ -48,14 +48,14 @@ fun Modifier.glass(shape: Shape = RoundedCornerShape(24.dp), tint: Color = Color
         .background(tint, shape)
         .border(BorderStroke(1.dp, UltronColors.GlassBorder), shape)
 
-/** Claymorphism: puffy surface, soft coloured drop shadow, bright top-left rim and a faint darker bottom-right rim. */
+/** Dark claymorphism: raised soft surface, deep drop shadow below-right, faint light rim top-left. No hard borders. */
 private fun Modifier.clay(shape: Shape, tint: Color): Modifier =
     this
-        .shadow(12.dp, shape, clip = false, ambientColor = Color(0x556D4AFF), spotColor = Color(0x886D4AFF))
+        .shadow(14.dp, shape, clip = false, ambientColor = Color(0xCC050A24), spotColor = Color(0xFF050A24))
         .clip(shape)
         .background(Brush.linearGradient(listOf(UltronColors.GlassTop, UltronColors.GlassBottom)), shape)
-        .background(tint.copy(alpha = tint.alpha * 0.6f), shape)
-        .border(BorderStroke(2.dp, Brush.linearGradient(listOf(Color(0xFFFFFFFF), Color(0x33FFFFFF), Color(0x336D4AFF)))), shape)
+        .background(tint.copy(alpha = tint.alpha * 0.7f), shape)
+        .border(BorderStroke(1.5.dp, Brush.linearGradient(listOf(Color(0x55FFFFFF), Color(0x00FFFFFF), Color(0x33050A24)))), shape)
 
 @Composable
 fun GlassCard(

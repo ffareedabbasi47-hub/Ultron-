@@ -61,8 +61,8 @@ object Palettes {
         ThemeVariant.VIBRANT -> Palette(Color(0xFF2B1B6B), Color(0xFF1B1250), Color(0xFF3A2A8A), Color(0xFF4B38A8), Color(0xFFFF6BCB), Color(0xFFFFB347), Color(0xFF3DDCFF), Color(0xFFFFFFFF), Color(0xFFD9D0FF), Color(0xFF5B46C4), Color(0xFF3A2A8A), Color(0x66FFFFFF))
         // Light theme: dark text (#0B1226 on #EAEFF7 is ~16:1, secondary #424B63 ~7:1), accents darkened for contrast.
         ThemeVariant.SILVER -> Palette(Color(0xFFEAEFF7), Color(0xFFDDE4F0), Color(0xFFFFFFFF), Color(0xFFF2F5FB), Color(0xFF1E5FD8), Color(0xFF6B4FD8), Color(0xFF0A7E9B), Color(0xFF0B1226), Color(0xFF424B63), Color(0xFFFFFFFF), Color(0xFFE6ECF7), Color(0x40305090), light = true)
-        // Claymorphism: light lavender, dark-violet text (#2A2347 on #E9E4FF ~11:1, secondary #5B5380 ~5.7:1).
-        ThemeVariant.CLAY -> Palette(Color(0xFFE9E4FF), Color(0xFFDCD3FA), Color(0xFFF3EFFF), Color(0xFFFFFFFF), Color(0xFF6D4AFF), Color(0xFFE0457B), Color(0xFF0E8F80), Color(0xFF2A2347), Color(0xFF5B5380), Color(0xFFFFFFFF), Color(0xFFE2D9FF), Color(0x99FFFFFF), light = true, clay = true)
+        // Dark claymorphism (soft navy, puffy raised surfaces, deep drop shadow, light top-left rim). Text #F1F4FF on #18224D ~13:1.
+        ThemeVariant.CLAY -> Palette(Color(0xFF18224D), Color(0xFF111A3D), Color(0xFF222F63), Color(0xFF2B3A78), Color(0xFF4F8CFF), Color(0xFF8B7BFF), Color(0xFF56D4F0), Color(0xFFF1F4FF), Color(0xFFA9B4DE), Color(0xFF2E3E84), Color(0xFF222F66), Color(0x00000000), clay = true)
         ThemeVariant.AMOLED -> Palette(Color(0xFF000000), Color(0xFF000000), Color(0xFF0B0B12), Color(0xFF16161F), Color(0xFF4F9CFF), Color(0xFF8B5CF6), Color(0xFF35D6E8), hi, lo, Color(0xFF1A1A26), Color(0xFF0B0B12), border)
     }
 }
