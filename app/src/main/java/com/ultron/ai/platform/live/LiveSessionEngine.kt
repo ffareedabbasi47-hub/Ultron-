@@ -88,6 +88,9 @@ class LiveSessionEngine(
     @Volatile private var callActivityMs = 0L
     @Volatile private var lastCallSpeechMs = 0L
     @Volatile private var callSpeaking = false
+    @Volatile private var armedRequested = false
+    /** Next start goes to the armed wake state (mic only feeds wake detection) instead of opening Live straight away. */
+    fun armOnNextStart() { armedRequested = true }
     @Volatile private var lastLocalWakeTryMs = 0L
     private var echoRatio = 0.5
     private var bargeFrames = 0
@@ -187,8 +190,12 @@ class LiveSessionEngine(
         val neural = onnx != null && withContext(kotlinx.coroutines.Dispatchers.IO) { onnx.prepare() }
         // Armed = the mic only feeds the on-phone wake matcher. It is used when there is no cloud permission/key at all
         // (nothing could be transcribed anyway) or when the user chose "wake first". Phone-call mode streams ALL audio, so it never starts armed.
-        val mode = com.ultron.ai.domain.live.VoiceModePolicy.decide(
-            wakeOn = s.wakePersonal, wakeReady = neural || personal?.ready == true, cloudReady = cloudReady, wakeFirst = !wokeForCall /* wake detection is always the start mode; the old armed toggle is gone */,
+        // No recordings / model, but the phone's own recognizer can spot "Hey Ultron" (Android 13+): this is not a "needs setup" case.
+        val localWakeOnly = !(neural || personal?.ready == true) && localStt?.isAvailable() == true
+        val wantArmed = armedRequested && localWakeOnly
+        armedRequested = false
+        val mode = if (wantArmed) com.ultron.ai.domain.live.VoiceMode.ARMED else com.ultron.ai.domain.live.VoiceModePolicy.decide(
+            wakeOn = s.wakePersonal && !localWakeOnly, wakeReady = neural || personal?.ready == true, cloudReady = cloudReady, wakeFirst = !wokeForCall /* wake detection is always the start mode; the old armed toggle is gone */,
             liveCallEnabled = s.liveCall, callAvailable = call != null, forceNormal = forceNormal,
         )
         if (mode == com.ultron.ai.domain.live.VoiceMode.NEEDS_WAKE_SETUP) {
@@ -588,6 +595,7 @@ class LiveSessionEngine(
         diagnostics.log("live", "live ended: back to armed wake")
         idleSleeping = true
         try { mic.stop(); endCall(); restoreAudioRoute() } finally { idleSleeping = false }
+        armedRequested = true
         synchronized(stateLock) { _state.value = LiveState.STARTING }
         scope.launch { runStart() } // wokeForCall=false -> armed (wake-first) mode
     }
