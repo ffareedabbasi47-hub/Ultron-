@@ -239,3 +239,4 @@ Both GLBs have no skeleton/morphs, so the vertex shader now blends per-vertex we
 - 2nd call refusal: persona rule that every call request is new.
 - Barge-in: while ULTRON speaks, mic is sent only when clearly louder than the learned echo (adaptive, no training); tail after speech 1200->400 ms. Not device-tested.
 - Wake without recording/training: sleep-state short phrases are transcribed on-phone (Android 13+ SpeechRecognizer, no Gemini key), matched for Hey/Hello/Wake up Ultron; rate limit 1 run / 3 s; echo gate applied. Honest limits: Android 13+, recognizer may use internet if no offline pack, more battery, less accurate than a trained detector; after reboot/force-stop the app must be opened once (Android 14 forbids starting a mic service from background).
+- v37: fix CI compile error (MainActivity coroutine `this` -> this@MainActivity).

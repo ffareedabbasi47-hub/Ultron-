@@ -92,7 +92,7 @@ class MainActivity : ComponentActivity() {
         kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Main).launch {
             val s = container.settings.settings.first()
             val micOk = androidx.core.content.ContextCompat.checkSelfPermission(this@MainActivity, android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED
-            val wakeReady = container.personalWake.ready(com.ultron.ai.domain.wake.WakePhrase.HEY) || container.onnxWake.hasModelFiles() || com.ultron.ai.platform.live.LocalTranscriber(this).isAvailable()
+            val wakeReady = container.personalWake.ready(com.ultron.ai.domain.wake.WakePhrase.HEY) || container.onnxWake.hasModelFiles() || com.ultron.ai.platform.live.LocalTranscriber(this@MainActivity).isAvailable()
             if (!micOk || !s.wakePersonal || !wakeReady) { container.diagnostics.log("live", "auto wake not started (mic=$micOk wakeOn=${s.wakePersonal} wakeReady=$wakeReady)"); return@launch }
             if (container.live.state.value != com.ultron.ai.domain.live.LiveState.STOPPED) return@launch
             val ok = com.ultron.ai.platform.live.LiveSessionService.start(this@MainActivity)
