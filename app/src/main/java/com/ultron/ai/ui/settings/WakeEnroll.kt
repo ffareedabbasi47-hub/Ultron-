@@ -41,7 +41,7 @@ fun WakeEnrollSection(settings: UltronSettings, update: ((UltronSettings) -> Ult
 
     SectionLabel("Wake words — Hey / Hello / Wake up ULTRON (offline, free)")
     val ctx = androidx.compose.ui.platform.LocalContext.current
-    val wakeReady = WakePhrase.entries.any { (sets[it]?.size ?: 0) >= 3 } || c.onnxWake.hasModelFiles()
+    val wakeReady = WakePhrase.entries.any { (sets[it]?.size ?: 0) >= 3 } || c.onnxWake.hasModelFiles() || com.ultron.ai.platform.live.LocalTranscriber(ctx).isAvailable()
     var wakeNote by remember { mutableStateOf<String?>(null) }
     GlassCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

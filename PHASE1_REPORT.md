@@ -233,3 +233,9 @@ Both GLBs have no skeleton/morphs, so the vertex shader now blends per-vertex we
 - Live no longer auto-sleeps after 90 s (removed); Live runs until the user stops it. Mic tap / new end_live tool end Live and return to armed wake mic when an on-phone detector exists (otherwise full stop). Wake detector still needs recordings or hey_ultron.onnx.
 - Gestures: page now reports rig status (ok/skipped/failed) into diagnostics (avatar log) to find the phone-side cause. Not yet resolved.
 - Home party moods: HomeScenes (chase/wave/blink/alternate/disco, min step 1.2 s, 30 min cap), tools home_scene / home_scene_stop, 222 tests OK. Not tested with a real box.
+
+## Update 33 (v36)
+- Memories forgotten: root cause = saved memories were never put into any AI prompt. Persona.memoryProvider (fed from DB Flow) now injects up to 40 saved memories into voice/live/typed prompts (+tests).
+- 2nd call refusal: persona rule that every call request is new.
+- Barge-in: while ULTRON speaks, mic is sent only when clearly louder than the learned echo (adaptive, no training); tail after speech 1200->400 ms. Not device-tested.
+- Wake without recording/training: sleep-state short phrases are transcribed on-phone (Android 13+ SpeechRecognizer, no Gemini key), matched for Hey/Hello/Wake up Ultron; rate limit 1 run / 3 s; echo gate applied. Honest limits: Android 13+, recognizer may use internet if no offline pack, more battery, less accurate than a trained detector; after reboot/force-stop the app must be opened once (Android 14 forbids starting a mic service from background).

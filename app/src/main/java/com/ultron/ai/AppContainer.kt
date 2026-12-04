@@ -167,6 +167,12 @@ class AppContainer(private val app: Application) {
     )
     private val callerAnnouncer = com.ultron.ai.platform.phone.IncomingCallAnnouncer(app, diagnostics, appScope) { text -> val k = tts.beginSpeech(0L); tts.enqueue(k, text); tts.endSpeech(k) }
     init { callerAnnouncer.start() }
+    @Volatile private var memorySnapshot: List<String> = emptyList()
+    init {
+        // Saved memories feed every AI prompt (voice, live, typed) so they are remembered in new chats.
+        appScope.launch { db.memory().observeAll().collect { rows -> memorySnapshot = rows.map { it.text } } }
+        com.ultron.ai.domain.Persona.memoryProvider = { memorySnapshot }
+    }
     val home = com.ultron.ai.platform.home.HomeController(app, http, appScope)
     val moodTracker = com.ultron.ai.domain.mood.MoodTracker()
     init { actions.onOutcome = { ok -> moodTracker.record(ok, System.currentTimeMillis()) }; batteryMonitor.start() }
