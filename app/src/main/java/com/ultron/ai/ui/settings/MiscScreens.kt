@@ -54,7 +54,10 @@ fun DiagnosticsScreen(onBack: () -> Unit) {
     val context = LocalContext.current
     val logs by c.diagnostics.entries.collectAsState()
     val tts by c.tts.state.collectAsState()
+    var copied by remember { mutableStateOf(false) }
     Page("Diagnostics", onBack) {
+        Button(onClick = { copied = copyFullReport(context, c); }, modifier = Modifier.fillMaxWidth()) { Text("📋 Poori report COPY karo (sab errors ek saath)") }
+        if (copied) Text("Copy ho gaya. Ab chat me paste kar do.", color = UltronColors.Gold)
         SectionLabel("Status")
         GlassCard(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -152,3 +155,32 @@ fun AutomationScreen(onBack: () -> Unit) {
         Text("Optional screen control: Menu → Live aur Assistant se on karo. Commands: \"click <naam>\", \"scroll down\", \"back jao\", \"type <text>\", \"agent: <kaam>\".", color = UltronColors.TextLo)
     }
 }
+
+/** One-tap full report: app, phone, network, permissions, wake/mic/Live state, the Live stage trail and the last log lines. No keys, passwords or chats. */
+private fun copyFullReport(context: android.content.Context, c: com.ultron.ai.AppContainer): Boolean = try {
+    val sb = StringBuilder()
+    sb.appendLine("=== ULTRON REPORT ===")
+    sb.appendLine("App: ${BuildConfig.VERSION_NAME} (${if (BuildConfig.DEBUG) "debug" else "release"})")
+    sb.appendLine("Phone: ${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}, Android ${android.os.Build.VERSION.RELEASE} (SDK ${android.os.Build.VERSION.SDK_INT})")
+    val cm = context.getSystemService(android.content.Context.CONNECTIVITY_SERVICE) as? android.net.ConnectivityManager
+    val nets = cm?.allNetworks?.joinToString("; ") { n ->
+        val k = cm.getNetworkCapabilities(n)
+        val t = when { k == null -> "?"; k.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI) -> "wifi"; k.hasTransport(android.net.NetworkCapabilities.TRANSPORT_CELLULAR) -> "mobile"; else -> "other" }
+        "$t internet=${k?.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET) == true} validated=${k?.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true}"
+    }
+    sb.appendLine("Networks: ${nets ?: "unknown"}")
+    val micOk = androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED
+    sb.appendLine("Mic permission: $micOk · Accessibility on: ${c.screenControl.isEnabled()} · Speech recognition available: ${c.stt.isAvailable()}")
+    sb.appendLine("Wake: personal recordings ready=${c.personalWake.ready}")
+    sb.appendLine("Home switches saved: ${c.home.switches.value.size}")
+    val ld = c.live.diag.value; val mic = c.mic.info.value
+    sb.appendLine("Session: ${ld.state.label} · recorder=${if (mic.recording) "on" else "off"} ${mic.sampleRate}Hz route=${mic.route} aec=${mic.aecEnabled}")
+    sb.appendLine("Last error: ${mic.lastError ?: ld.lastError ?: "-"}")
+    sb.appendLine("Live call: lastStage=${c.liveCall.lastStage}")
+    sb.appendLine("Live call: stagesReached=${c.liveCall.stageTrail}  failure=${c.liveCall.lastFailure ?: "-"}")
+    sb.appendLine("--- last log lines ---")
+    c.diagnostics.entries.value.takeLast(150).forEach { sb.appendLine(it) }
+    val cb = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+    cb.setPrimaryClip(android.content.ClipData.newPlainText("ULTRON report", sb.toString()))
+    true
+} catch (_: Exception) { false }
