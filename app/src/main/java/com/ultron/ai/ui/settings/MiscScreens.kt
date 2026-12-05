@@ -58,6 +58,13 @@ fun DiagnosticsScreen(onBack: () -> Unit) {
     Page("Diagnostics", onBack) {
         Button(onClick = { copied = copyFullReport(context, c); }, modifier = Modifier.fillMaxWidth()) { Text("📋 Poori report COPY karo (sab errors ek saath)") }
         if (copied) Text("Copy ho gaya. Ab chat me paste kar do.", color = UltronColors.Gold)
+        var modelInfo by remember { mutableStateOf("") }
+        val scopeM = rememberCoroutineScope()
+        OutlinedButton(onClick = {
+            modelInfo = "Check ho raha hai..."
+            scopeM.launch { modelInfo = checkLiveModel(c) }
+        }, modifier = Modifier.fillMaxWidth()) { Text("🔎 Live model check (Gemini se poochho)") }
+        if (modelInfo.isNotEmpty()) { Text(modelInfo, color = UltronColors.Gold); TextButton(onClick = { (context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager).setPrimaryClip(android.content.ClipData.newPlainText("model", modelInfo)) }) { Text("Ye copy karo") } }
         SectionLabel("Status")
         GlassCard(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -184,3 +191,28 @@ private fun copyFullReport(context: android.content.Context, c: com.ultron.ai.Ap
     cb.setPrimaryClip(android.content.ClipData.newPlainText("ULTRON report", sb.toString()))
     true
 } catch (_: Exception) { false }
+
+/** Real server answer: does the Live model exist for this key and does it support bidiGenerateContent? Also lists the live-capable models. No key is shown. */
+private suspend fun checkLiveModel(c: com.ultron.ai.AppContainer): String = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+    try {
+        val key = c.settings.geminiKey() ?: return@withContext "Gemini key nahi mili."
+        val sb = StringBuilder()
+        fun get(url: String): Pair<Int, String> {
+            val req = okhttp3.Request.Builder().url(url).header("x-goog-api-key", key).build()
+            c.http.newCall(req).execute().use { r -> return r.code to (r.body?.string() ?: "") }
+        }
+        val name = com.ultron.ai.domain.live.LiveWire.CALL_MODEL
+        val (code, body) = get("https://generativelanguage.googleapis.com/v1beta/$name")
+        sb.appendLine("Model $name -> HTTP $code")
+        if (code == 200) {
+            Regex("\"supportedGenerationMethods\"\\s*:\\s*\\[(.*?)\\]", RegexOption.DOT_MATCHES_ALL).find(body)?.let { sb.appendLine("methods: " + it.groupValues[1].replace(Regex("\\s+"), " ")) }
+        } else sb.appendLine(body.take(300))
+        val (c2, b2) = get("https://generativelanguage.googleapis.com/v1beta/models?pageSize=200")
+        sb.appendLine("models list -> HTTP $c2")
+        if (c2 == 200) {
+            val live = Regex("\"name\"\\s*:\\s*\"(models/[^\"]+)\"").findAll(b2).map { it.groupValues[1] }.filter { it.contains("live", true) }.toList()
+            sb.appendLine("live models: " + (if (live.isEmpty()) "koi nahi" else live.joinToString(", ")))
+        } else sb.appendLine(b2.take(300))
+        sb.toString().trim()
+    } catch (e: Exception) { "Check fail: ${e.javaClass.simpleName} ${e.message?.take(120)}" }
+}
