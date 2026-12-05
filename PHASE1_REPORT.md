@@ -250,3 +250,4 @@ Both GLBs have no skeleton/morphs, so the vertex shader now blends per-vertex we
 - Clay theme closer to reference video: radius 30dp, raised vertical-gradient fill, deep shadow, light rim; inset (sunken) composer; bottom bar uses clay surface. Layout/UX untouched. Not compiled/phone-checked.
 - v43: echo gate rebuilt so it cannot stick: it follows real speaker output timestamps (LiveCall.lastOutMs/outLevel, ~0.45 s window) instead of the sticky speaking flag; adaptive barge-in kept. Previous gate (v32-v35) could leave the mic muted if the speaking flag stayed true. Not device-tested.
 - v44: leaner Live setup: screen_* tools only when Accessibility is on, home_* only when switches are saved, end_live only with wake; default tool list back to ~19 (was 27). Persona says to use only tools present. Not device-tested.
+- v45: CI fix: optionalTools init moved after liveCall/home declarations (AppContainer init order).

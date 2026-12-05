@@ -173,15 +173,6 @@ class AppContainer(private val app: Application) {
         appScope.launch { db.memory().observeAll().collect { rows -> memorySnapshot = rows.map { it.text } } }
         com.ultron.ai.domain.Persona.memoryProvider = { memorySnapshot }
     }
-    init {
-        liveCall.optionalTools = {
-            buildSet {
-                if (screenControl.isEnabled()) add("screen")
-                if (home.switches.value.isNotEmpty()) add("home")
-                add("wake")
-            }
-        }
-    }
     val home = com.ultron.ai.platform.home.HomeController(app, http, appScope)
     val moodTracker = com.ultron.ai.domain.mood.MoodTracker()
     init { actions.onOutcome = { ok -> moodTracker.record(ok, System.currentTimeMillis()) }; batteryMonitor.start() }
@@ -282,6 +273,15 @@ class AppContainer(private val app: Application) {
         onMouth = { cloudVoice.pushExternalMouth(it) },
         onFirstAudioMs = { latency.recordFirstAudio(it) },
     )
+    init {
+        liveCall.optionalTools = {
+            buildSet {
+                if (screenControl.isEnabled()) add("screen")
+                if (home.switches.value.isNotEmpty()) add("home")
+                add("wake")
+            }
+        }
+    }
     val live: com.ultron.ai.platform.live.LiveSessionEngine = com.ultron.ai.platform.live.LiveSessionEngine(app, appScope, settings, mic, transcriber, turns, engine, tts, cloudVoice, diagnostics, broker, personalWake, liveStt, liveCall, com.ultron.ai.voice.AndroidAudioSessionManager(app), com.ultron.ai.platform.live.LocalTranscriber(app), onnxWake)
     val liveChat: com.ultron.ai.platform.live.LiveChat = com.ultron.ai.platform.live.LiveChat(appScope, liveCall, settings, db.conversations(), engine, turns, diagnostics) { live.voiceCallActive }
 }
