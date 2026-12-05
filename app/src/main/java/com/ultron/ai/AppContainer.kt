@@ -46,7 +46,8 @@ class AppContainer(private val app: Application) {
     }
 
     /** No logging interceptor is installed: request/response bodies are never logged. */
-    val http: OkHttpClient = OkHttpClient.Builder().build()
+    val internet = com.ultron.ai.platform.net.InternetNetwork(app)
+    val http: OkHttpClient = OkHttpClient.Builder().socketFactory(internet.socketFactory).dns(internet.dns).build()
 
     val geminiDirect = GeminiDirectProvider(settings, http, diagnostics)
     /** The one online provider: Google Gemini, called directly with the user's own API key. */
