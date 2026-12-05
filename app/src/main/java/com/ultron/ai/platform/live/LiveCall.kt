@@ -70,7 +70,12 @@ class LiveCall(
     /** Observation only: numbered stage log with ms since the attempt began. No key, text or audio is logged. */
     /** Last stage reached (shown in the failure message so the user can see WHERE it stopped without opening logs). */
     @Volatile var lastStage: String = "koi attempt nahi hua"
-    private fun stage(msg: String) { val line = "[+${android.os.SystemClock.elapsedRealtime() - t0}ms] $msg"; lastStage = line; diagnostics.log("call", line) }
+    /** Short trail of every stage reached ("1 2 3 ..."): the last stage alone hides how far the connection got. */
+    @Volatile var stageTrail: String = ""
+    private fun stage(msg: String) {
+        val line = "[+${android.os.SystemClock.elapsedRealtime() - t0}ms] $msg"; lastStage = line; diagnostics.log("call", line)
+        stageTrail = (stageTrail + " " + msg.takeWhile { it.isDigit() }).trim().takeLast(40)
+    }
     private val out = ArrayList<Short>(3200)
 
     private var audioQueue = Channel<ByteArray>(Channel.UNLIMITED)
@@ -113,7 +118,7 @@ class LiveCall(
         stop()
         listener = l; this.volume = volume; this.communication = communication
         val gen = ++generation
-        t0 = android.os.SystemClock.elapsedRealtime(); firstReply = false; firstOut = false; sentChunks = 0
+        t0 = android.os.SystemClock.elapsedRealtime(); stageTrail = ""; firstReply = false; firstOut = false; sentChunks = 0
         scope.launch {
             val s = settings.settings.first()
             val key = settings.geminiKey()
@@ -214,7 +219,7 @@ class LiveCall(
             401, 403 -> "Live call: key ko Live API ki permission nahi."
             404 -> "Live call model nahi mila."
             429 -> "Live call ki limit poori (Gemini free key par Live ki limit chhoti hoti hai)."
-            else -> "Live call toot gayi ($why). Aakhri stage: $lastStage"
+            else -> "Live call toot gayi ($why). Aakhri stage: $lastStage. Stages paar hue: $stageTrail"
         }
         lastFailure = msg
         sink?.onDown(msg)

@@ -62,7 +62,7 @@ class LiveChat(
         }
         var waited = 0
         while (!call.isReady && call.isActive && waited < 12_000) { delay(100); waited += 100 }
-        if (!call.isReady) { if (!call.isActive) return /* onFailed already showed the reason */; turns.liveError("Gemini Live ready nahi hua (12 s). Aakhri stage: ${call.lastStage}. Message bheja nahi gaya."); return }
+        if (!call.isReady) { if (!call.isActive) return /* onFailed already showed the reason */; turns.liveError("Gemini Live ready nahi hua (12 s). Aakhri stage: ${call.lastStage}. Stages paar hue: ${call.stageTrail}. Message bheja nahi gaya."); return }
         call.muteAudio = !speak && !voiceActive()
         assembler.reset()
         if (!call.sendText(text)) { turns.liveError("Live session toot gayi, message bheja nahi gaya. Dobara bhejo."); return }
