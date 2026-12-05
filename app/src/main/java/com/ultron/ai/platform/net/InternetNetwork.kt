@@ -27,7 +27,7 @@ class InternetNetwork(context: Context) {
     } catch (_: Exception) { null }
 
     val socketFactory: SocketFactory = object : SocketFactory() {
-        private fun f(): SocketFactory = best()?.socketFactory ?: getDefault()
+        private fun f(): SocketFactory = best()?.socketFactory ?: SocketFactory.getDefault()
         override fun createSocket(): Socket = f().createSocket()
         override fun createSocket(host: String?, port: Int): Socket = f().createSocket(host, port)
         override fun createSocket(host: String?, port: Int, localHost: InetAddress?, localPort: Int): Socket = f().createSocket(host, port, localHost, localPort)
@@ -35,8 +35,12 @@ class InternetNetwork(context: Context) {
         override fun createSocket(address: InetAddress?, port: Int, localAddress: InetAddress?, localPort: Int): Socket = f().createSocket(address, port, localAddress, localPort)
     }
 
-    val dns: Dns = Dns { host ->
-        val n = best()
-        if (n != null) try { n.getAllByName(host).toList() } catch (_: Exception) { Dns.SYSTEM.lookup(host) } else Dns.SYSTEM.lookup(host)
+    val dns: Dns = object : Dns {
+        override fun lookup(hostname: String): List<InetAddress> {
+            val n = best()
+            return if (n != null) {
+                try { n.getAllByName(hostname).toList() } catch (_: Exception) { Dns.SYSTEM.lookup(hostname) }
+            } else Dns.SYSTEM.lookup(hostname)
+        }
     }
 }
