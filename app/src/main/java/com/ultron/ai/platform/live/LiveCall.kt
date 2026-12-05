@@ -74,8 +74,6 @@ class LiveCall(
     private var audioQueue = Channel<ByteArray>(Channel.UNLIMITED)
     private var track: AudioTrack? = null
     private var written = 0L
-    /** RMS (0..1) of the audio ULTRON is playing right now; used to tell its own echo from the user's voice. */
-    @Volatile var outLevel = 0f
     @Volatile private var speaking = false
     private var player: Job? = null
     private var monitor: Job? = null
@@ -247,7 +245,6 @@ class LiveCall(
                         val n = t.write(sh, off, minOf(sh.size - off, 960))
                         if (n < 0) break
                         var e = 0.0; for (i in off until off + n) { val v = sh[i] / 32768.0; e += v * v }
-                        outLevel = (sqrt(e / n.coerceAtLeast(1)) * volume.coerceIn(0f, 1f)).toFloat()
                         onMouth((sqrt(e / n.coerceAtLeast(1)) * 6.0).toFloat().coerceIn(0f, 1f))
                         off += n; written += n
                     }
@@ -261,7 +258,7 @@ class LiveCall(
                 val t = track ?: continue
                 if (speaking && q.isEmpty) {
                     val head = try { t.playbackHeadPosition.toLong() and 0xFFFFFFFFL } catch (_: Exception) { written }
-                    if (head >= written - 240) { speaking = false; outLevel = 0f; onMouth(0f); listener?.onSpeaking(false) }
+                    if (head >= written - 240) { speaking = false; onMouth(0f); listener?.onSpeaking(false) }
                 }
             }
         }

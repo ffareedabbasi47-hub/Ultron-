@@ -42,7 +42,7 @@ fun ComposerBar(
 ) {
     val canSend = value.isNotBlank()
     Row(
-        modifier.fillMaxWidth().glass(RoundedCornerShape(32.dp)).padding(horizontal = 4.dp, vertical = 4.dp),
+        modifier.fillMaxWidth().let { if (UltronColors.current.clay) it.clayInset(RoundedCornerShape(32.dp)) else it.glass(RoundedCornerShape(32.dp)) }.padding(horizontal = 4.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (onAttach != null) {

@@ -48,14 +48,22 @@ fun Modifier.glass(shape: Shape = RoundedCornerShape(24.dp), tint: Color = Color
         .background(tint, shape)
         .border(BorderStroke(1.dp, UltronColors.GlassBorder), shape)
 
-/** Dark claymorphism: raised soft surface, deep drop shadow below-right, faint light rim top-left. No hard borders. */
-private fun Modifier.clay(shape: Shape, tint: Color): Modifier =
-    this
-        .shadow(14.dp, shape, clip = false, ambientColor = Color(0xCC050A24), spotColor = Color(0xFF050A24))
-        .clip(shape)
-        .background(Brush.linearGradient(listOf(UltronColors.GlassTop, UltronColors.GlassBottom)), shape)
-        .background(tint.copy(alpha = tint.alpha * 0.7f), shape)
-        .border(BorderStroke(1.5.dp, Brush.linearGradient(listOf(Color(0x55FFFFFF), Color(0x00FFFFFF), Color(0x33050A24)))), shape)
+/** Dark claymorphism (matches the reference video): big soft radius, raised puffy fill, deep shadow below, light rim top-left. */
+private fun Modifier.clay(shape: Shape, tint: Color): Modifier {
+    val sh = if (shape === CircleShape) shape else RoundedCornerShape(30.dp)
+    return this
+        .shadow(16.dp, sh, clip = false, ambientColor = Color(0xCC03071E), spotColor = Color(0xFF03071E))
+        .clip(sh)
+        .background(Brush.verticalGradient(listOf(Color(0xFF2E3E80), Color(0xFF243369))), sh)
+        .background(tint.copy(alpha = tint.alpha * 0.7f), sh)
+        .border(BorderStroke(1.dp, Brush.linearGradient(listOf(Color(0x44FFFFFF), Color(0x00FFFFFF), Color(0x2203071E)))), sh)
+}
+
+/** Sunken (inset) clay field, used for the composer and search bars: darker fill, shade at top-left, light at bottom-right. */
+fun Modifier.clayInset(shape: Shape): Modifier =
+    this.clip(shape)
+        .background(Brush.verticalGradient(listOf(Color(0xFF151D48), Color(0xFF1B2556))), shape)
+        .border(BorderStroke(1.5.dp, Brush.linearGradient(listOf(Color(0x66030720), Color(0x00000000), Color(0x2AFFFFFF)))), shape)
 
 @Composable
 fun GlassCard(

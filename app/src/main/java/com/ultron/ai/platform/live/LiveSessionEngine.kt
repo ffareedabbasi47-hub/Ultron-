@@ -88,13 +88,6 @@ class LiveSessionEngine(
     @Volatile private var callActivityMs = 0L
     @Volatile private var lastCallSpeechMs = 0L
     @Volatile private var callSpeaking = false
-    @Volatile private var armedRequested = false
-    /** Next start goes to the armed wake state (mic only feeds wake detection) instead of opening Live straight away. */
-    fun armOnNextStart() { armedRequested = true }
-    @Volatile private var lastLocalWakeTryMs = 0L
-    private var echoRatio = 0.5
-    private var bargeFrames = 0
-    @Volatile private var bargeUntilMs = 0L
     @Volatile private var idleSleeping = false
     @Volatile private var cloudKeyOk = false
     /** Set after a call failed once: the rest of this session uses the normal pipeline. */
@@ -190,12 +183,8 @@ class LiveSessionEngine(
         val neural = onnx != null && withContext(kotlinx.coroutines.Dispatchers.IO) { onnx.prepare() }
         // Armed = the mic only feeds the on-phone wake matcher. It is used when there is no cloud permission/key at all
         // (nothing could be transcribed anyway) or when the user chose "wake first". Phone-call mode streams ALL audio, so it never starts armed.
-        // No recordings / model, but the phone's own recognizer can spot "Hey Ultron" (Android 13+): this is not a "needs setup" case.
-        val localWakeOnly = !(neural || personal?.ready == true) && localStt?.isAvailable() == true
-        val wantArmed = armedRequested && localWakeOnly
-        armedRequested = false
-        val mode = if (wantArmed) com.ultron.ai.domain.live.VoiceMode.ARMED else com.ultron.ai.domain.live.VoiceModePolicy.decide(
-            wakeOn = s.wakePersonal && !localWakeOnly, wakeReady = neural || personal?.ready == true, cloudReady = cloudReady, wakeFirst = !wokeForCall /* wake detection is always the start mode; the old armed toggle is gone */,
+        val mode = com.ultron.ai.domain.live.VoiceModePolicy.decide(
+            wakeOn = s.wakePersonal, wakeReady = neural || personal?.ready == true, cloudReady = cloudReady, wakeFirst = !wokeForCall /* wake detection is always the start mode; the old armed toggle is gone */,
             liveCallEnabled = s.liveCall, callAvailable = call != null, forceNormal = forceNormal,
         )
         if (mode == com.ultron.ai.domain.live.VoiceMode.NEEDS_WAKE_SETUP) {
@@ -269,19 +258,7 @@ class LiveSessionEngine(
         // Many phones (e.g. vivo/Funtouch) report the echo canceller as enabled but it does not remove the speaker sound,
         // so ULTRON answered its own voice. While it speaks, and for a short tail after (speaker/room echo), the mic is not sent.
         val t = now()
-        if (callSpeaking || st == LiveState.SPEAKING) { // real playback flag, not only the UI state
-            lastCallSpeechMs = t
-            // Barge-in without hearing itself: the echo at the mic is a roughly constant fraction of what is being played.
-            // Learn that fraction while quiet, and let the mic through only when it is clearly louder than the echo (the user is talking).
-            val mic = kotlin.math.sqrt(e / frame.size.coerceAtLeast(1)) / 32768.0
-            val out = (call?.outLevel ?: 0f).toDouble()
-            val candidate = mic > echoRatio * out * 2.2 + 0.015
-            if (!candidate && out > 0.02) echoRatio = (0.97 * echoRatio + 0.03 * (mic / out)).coerceIn(0.05, 2.0)
-            bargeFrames = if (candidate) bargeFrames + 1 else 0
-            if (bargeFrames >= 4) bargeUntilMs = t + 700
-            if (t < bargeUntilMs) call?.sendMic(frame)
-            return
-        }
+        if (callSpeaking || st == LiveState.SPEAKING) { lastCallSpeechMs = t; return } // real playback flag, not only the UI state
         if (t - lastCallSpeechMs < ECHO_TAIL_MS) return
         call?.sendMic(frame)
     }
@@ -409,23 +386,14 @@ class LiveSessionEngine(
                     _wake.tryEmit(d.phrase)
                     if (durMs < 2400) { greet(d.phrase); return }
                 } else if (!cfg.wakeCloudCheck || durMs > 3500) return
-            } else {
-                // No recording needed: short phrases are transcribed ON THE PHONE (Android recognizer, no Gemini key) and matched for
-                // "Hey / Hello / Wake up ULTRON". Cloud transcription of sleep audio stays opt-in (wakeCloudCheck).
-                val localOk = localStt?.isAvailable() == true
-                if (!(cfg.wakeCloudCheck || localOk) || durMs > 3500 || durMs < 300) return
-                if (gate.shouldDiscard(startedAt, now(), aecEffective = false)) { publishDiag { it.copy(discardedAsEcho = it.discardedAsEcho + 1) }; return }
-                if (now() - lastLocalWakeTryMs < 3000) return // battery: at most one recognizer run per 3 s while asleep
-                lastLocalWakeTryMs = now()
-            }
+            } else if (!cfg.wakeCloudCheck || durMs > 3500) return // asleep: only short phrases, only if the user opted in
         }
         val asleepPath = wasAsleep && !wokeLocally
         if (!asleepPath) move(LiveState.THINKING)
         val t0 = now()
         // Fast path: text already streamed while the user was talking. Anything unusual -> the one-shot transcriber.
         val streamed = if (!wasAsleep && stt != null) kotlinx.coroutines.withTimeoutOrNull(3000) { stt.await() } else null
-        val tr: Transcript = streamTranscript(streamed)
-            ?: if (wasAsleep && !wokeLocally && !cfg.wakeCloudCheck && localStt != null) localStt.transcribe(pcm, MicCapture.SAMPLE_RATE) else transcribeAny(pcm)
+        val tr: Transcript = streamTranscript(streamed) ?: transcribeAny(pcm)
         publishDiag { it.copy(lastTranscribeMs = now() - t0, note = if (streamTranscript(streamed) != null) "stt: stream" else "stt: upload") }
         val text = when (tr) {
             is Transcript.Text -> tr.text
@@ -506,7 +474,7 @@ class LiveSessionEngine(
     private fun goToSleep() {
         if (!move(LiveState.SLEEP)) return
         armNeural()
-        val localWake = (cfg.wakePersonal && personal?.ready == true) || onnx?.ready == true || localStt?.isAvailable() == true
+        val localWake = (cfg.wakePersonal && personal?.ready == true) || onnx?.ready == true
         if (!cfg.wakeCloudCheck && !localWake) {
             // No wake-check opted in: nothing could ever use the audio, so the mic is released (and restarted on wake).
             mic.stop(); liveStt?.close(); streaming = false
@@ -583,7 +551,7 @@ class LiveSessionEngine(
     @Volatile private var lastOwnSpeechMs = 0L
 
     /** True when an on-phone wake detector exists, so the mic can fall back to low-power wake listening. */
-    fun canArmWake(): Boolean = personal?.ready == true || onnx?.ready == true || localStt?.isAvailable() == true
+    fun canArmWake(): Boolean = personal?.ready == true || onnx?.ready == true
 
     /** User/ULTRON ended the Live call: go back to armed wake (mic stays on only for wake detection) or stop fully if no detector exists. */
     fun endLiveToWake() {
@@ -595,7 +563,6 @@ class LiveSessionEngine(
         diagnostics.log("live", "live ended: back to armed wake")
         idleSleeping = true
         try { mic.stop(); endCall(); restoreAudioRoute() } finally { idleSleeping = false }
-        armedRequested = true
         synchronized(stateLock) { _state.value = LiveState.STARTING }
         scope.launch { runStart() } // wokeForCall=false -> armed (wake-first) mode
     }
@@ -656,4 +623,4 @@ class LiveSessionEngine(
 }
 
 private const val CALL_IDLE_SLEEP_MS = 90_000L
-private const val ECHO_TAIL_MS = 400L
+private const val ECHO_TAIL_MS = 1200L

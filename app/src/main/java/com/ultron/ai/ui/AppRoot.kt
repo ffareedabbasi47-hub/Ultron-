@@ -118,6 +118,7 @@ import com.ultron.ai.ui.settings.DiagnosticsScreen
 import com.ultron.ai.ui.settings.GeneralScreen
 import com.ultron.ai.ui.settings.PrivacyScreen
 import com.ultron.ai.ui.settings.VoiceStudioScreen
+import com.ultron.ai.ui.components.glass
 import com.ultron.ai.ui.theme.UltronColors
 import kotlinx.coroutines.launch
 
@@ -316,9 +317,10 @@ private fun BottomBar(
     Box(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 12.dp, vertical = 8.dp)) {
         Row(
             Modifier.fillMaxWidth().height(68.dp)
-                .shadow(8.dp, shape, ambientColor = Color(0x66000000), spotColor = Color(0x664F9CFF))
-                .clip(shape).background(Brush.linearGradient(listOf(UltronColors.GlassTop, UltronColors.GlassBottom)), shape)
-                .border(1.dp, UltronColors.GlassBorder, shape),
+                .then(if (UltronColors.current.clay) Modifier.glass(shape) else Modifier
+                    .shadow(8.dp, shape, ambientColor = Color(0x66000000), spotColor = Color(0x664F9CFF))
+                    .clip(shape).background(Brush.linearGradient(listOf(UltronColors.GlassTop, UltronColors.GlassBottom)), shape)
+                    .border(1.dp, UltronColors.GlassBorder, shape)),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             NavItem("Home", Icons.Filled.Home, route == Routes.HOME, Modifier.weight(1f), onHome)

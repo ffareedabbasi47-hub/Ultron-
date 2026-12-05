@@ -145,7 +145,7 @@ fun HomeScreen(
         // Live voice sends each utterance to Gemini for transcription: it cannot work without a key and the user's explicit OK.
         // Exception: with the user's own wake recordings the mic can run ARMED (offline wake only, nothing uploaded).
         val offlineWakeReady = settings.wakePersonal && c.personalWake.ready
-        if (settings.wakePersonal && !c.personalWake.ready && !com.ultron.ai.platform.live.LocalTranscriber(context).isAvailable()) {
+        if (settings.wakePersonal && !c.personalWake.ready) {
             ocrNote = "Wake word on hai par aapki wake recordings nahi hain. Menu → Wake me \"Hey/Hello/Wake up ULTRON\" 3-3 baar record karo, ya \"Offline wake word\" switch band karo."; return
         }
         if (!offlineWakeReady) {

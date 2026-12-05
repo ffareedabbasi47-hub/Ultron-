@@ -244,3 +244,7 @@ Both GLBs have no skeleton/morphs, so the vertex shader now blends per-vertex we
 - v39: from screenshot: offline recognizer language pack missing (error 12/13 for en-IN and en-US) so local wake/commands never heard anything. LocalTranscriber now falls back to the regular Google recognizer (needs internet; audio to Google speech, not Gemini) and remembers it. Not device-tested.
 - v40: new selectable theme "Clay (soft 3D, light)" (Palette.clay: puffy surfaces, soft coloured shadow, bright rim). Selectable in Settings theme list; no existing theme changed. Not compiled/visually checked on a phone.
 - v41: Clay theme redone as DARK claymorphism after the user's reference video (navy, raised puffy cards, deep shadow, light rim). Settings -> Theme -> "Clay (soft 3D navy)". Not compiled / not viewed on phone.
+
+## Update 34 (v42)
+- Listening restored to v35 (reverted v36-v39 wake/echo/local-STT/startLive changes: LiveSessionEngine, LiveCall, MainActivity, LocalTranscriber, WakeEnroll, HomeScreen). Kept: memory injection into prompts (Persona.memoryProvider).
+- Clay theme closer to reference video: radius 30dp, raised vertical-gradient fill, deep shadow, light rim; inset (sunken) composer; bottom bar uses clay surface. Layout/UX untouched. Not compiled/phone-checked.
