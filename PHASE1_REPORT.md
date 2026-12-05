@@ -248,3 +248,4 @@ Both GLBs have no skeleton/morphs, so the vertex shader now blends per-vertex we
 ## Update 34 (v42)
 - Listening restored to v35 (reverted v36-v39 wake/echo/local-STT/startLive changes: LiveSessionEngine, LiveCall, MainActivity, LocalTranscriber, WakeEnroll, HomeScreen). Kept: memory injection into prompts (Persona.memoryProvider).
 - Clay theme closer to reference video: radius 30dp, raised vertical-gradient fill, deep shadow, light rim; inset (sunken) composer; bottom bar uses clay surface. Layout/UX untouched. Not compiled/phone-checked.
+- v43: echo gate rebuilt so it cannot stick: it follows real speaker output timestamps (LiveCall.lastOutMs/outLevel, ~0.45 s window) instead of the sticky speaking flag; adaptive barge-in kept. Previous gate (v32-v35) could leave the mic muted if the speaking flag stayed true. Not device-tested.

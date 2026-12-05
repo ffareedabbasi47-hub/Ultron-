@@ -74,6 +74,8 @@ class LiveCall(
     private var audioQueue = Channel<ByteArray>(Channel.UNLIMITED)
     private var track: AudioTrack? = null
     private var written = 0L
+    @Volatile var outLevel = 0f
+    @Volatile var lastOutMs = 0L
     @Volatile private var speaking = false
     private var player: Job? = null
     private var monitor: Job? = null
@@ -245,7 +247,10 @@ class LiveCall(
                         val n = t.write(sh, off, minOf(sh.size - off, 960))
                         if (n < 0) break
                         var e = 0.0; for (i in off until off + n) { val v = sh[i] / 32768.0; e += v * v }
-                        onMouth((sqrt(e / n.coerceAtLeast(1)) * 6.0).toFloat().coerceIn(0f, 1f))
+                        val r = sqrt(e / n.coerceAtLeast(1))
+                        onMouth((r * 6.0).toFloat().coerceIn(0f, 1f))
+                        // Real, time-stamped output level (AudioTrack buffer is only ~0.2 s): the engine's echo gate uses this, never a sticky flag.
+                        outLevel = (r * volume.coerceIn(0f, 1f)).toFloat(); lastOutMs = System.currentTimeMillis()
                         off += n; written += n
                     }
                 }

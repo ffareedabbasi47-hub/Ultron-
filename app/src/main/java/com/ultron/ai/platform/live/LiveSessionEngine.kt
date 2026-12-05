@@ -88,6 +88,9 @@ class LiveSessionEngine(
     @Volatile private var callActivityMs = 0L
     @Volatile private var lastCallSpeechMs = 0L
     @Volatile private var callSpeaking = false
+    private var echoRatio = 0.5
+    private var bargeFrames = 0
+    @Volatile private var bargeUntilMs = 0L
     @Volatile private var idleSleeping = false
     @Volatile private var cloudKeyOk = false
     /** Set after a call failed once: the rest of this session uses the normal pipeline. */
@@ -257,10 +260,21 @@ class LiveSessionEngine(
         _level.value = ((db + 60f) / 45f).coerceIn(0f, 1f)
         // Many phones (e.g. vivo/Funtouch) report the echo canceller as enabled but it does not remove the speaker sound,
         // so ULTRON answered its own voice. While it speaks, and for a short tail after (speaker/room echo), the mic is not sent.
-        val t = now()
-        if (callSpeaking || st == LiveState.SPEAKING) { lastCallSpeechMs = t; return } // real playback flag, not only the UI state
-        if (t - lastCallSpeechMs < ECHO_TAIL_MS) return
-        call?.sendMic(frame)
+        // The gate follows the audio actually written to the speaker in the last ~0.45 s, so it can never stay stuck on.
+        // While ULTRON is audible, the mic is sent only when clearly louder than the learned echo (the user is really talking).
+        val c = call
+        val sysNow = System.currentTimeMillis()
+        if (c != null && sysNow - c.lastOutMs < ECHO_TAIL_MS) {
+            val mic = kotlin.math.sqrt(e / frame.size.coerceAtLeast(1)) / 32768.0
+            val out = c.outLevel.toDouble()
+            val candidate = mic > echoRatio * out * 2.2 + 0.015
+            if (!candidate && out > 0.02) echoRatio = (0.97 * echoRatio + 0.03 * (mic / out)).coerceIn(0.05, 2.0)
+            bargeFrames = if (candidate) bargeFrames + 1 else 0
+            if (bargeFrames >= 4) bargeUntilMs = sysNow + 700
+            if (sysNow < bargeUntilMs) c.sendMic(frame)
+            return
+        }
+        c?.sendMic(frame)
     }
 
     private fun callFailed(reason: String) {
@@ -623,4 +637,4 @@ class LiveSessionEngine(
 }
 
 private const val CALL_IDLE_SLEEP_MS = 90_000L
-private const val ECHO_TAIL_MS = 1200L
+private const val ECHO_TAIL_MS = 450L
