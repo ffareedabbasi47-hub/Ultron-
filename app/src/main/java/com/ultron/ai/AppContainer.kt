@@ -173,6 +173,15 @@ class AppContainer(private val app: Application) {
         appScope.launch { db.memory().observeAll().collect { rows -> memorySnapshot = rows.map { it.text } } }
         com.ultron.ai.domain.Persona.memoryProvider = { memorySnapshot }
     }
+    init {
+        liveCall.optionalTools = {
+            buildSet {
+                if (screenControl.isEnabled()) add("screen")
+                if (home.switches.value.isNotEmpty()) add("home")
+                add("wake")
+            }
+        }
+    }
     val home = com.ultron.ai.platform.home.HomeController(app, http, appScope)
     val moodTracker = com.ultron.ai.domain.mood.MoodTracker()
     init { actions.onOutcome = { ok -> moodTracker.record(ok, System.currentTimeMillis()) }; batteryMonitor.start() }

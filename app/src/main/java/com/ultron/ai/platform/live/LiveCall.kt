@@ -44,6 +44,8 @@ class LiveCall(
     /** Measured: first words of the user's turn heard by the server -> first audio chunk of the reply (ms). */
     private val onFirstAudioMs: (Long) -> Unit = {},
 ) {
+    /** Which optional tool groups to declare right now (set by the app). */
+    @Volatile var optionalTools: () -> Set<String> = { emptySet() }
     @Volatile private var heardAt = 0L
     interface Listener {
         fun onReady()
@@ -159,7 +161,7 @@ class LiveCall(
     private inner class Handler(val gen: Int, val prompt: String, val voice: String) : WebSocketListener() {
         override fun onOpen(webSocket: WebSocket, response: Response) {
             stage("2 websocket connected (HTTP ${response.code})")
-            val setup = LiveWire.setupCall(prompt, voice)
+            val setup = LiveWire.setupCall(prompt, voice, optional = optionalTools())
             stage("3 setup sent: ${setup.length} chars, prompt ${prompt.length} chars")
             webSocket.send(setup)
         }

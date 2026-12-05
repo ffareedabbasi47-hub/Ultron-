@@ -80,7 +80,8 @@ object LiveWire {
         }
     }
 
-    fun setupCall(systemPrompt: String, voice: String, model: String = CALL_MODEL): String = buildJsonObject {
+    /** [optional]: 'screen' (needs Accessibility on), 'home' (user saved switches), 'wake' (can return to wake listening). Others stay out of the setup so it stays lean. */
+    fun setupCall(systemPrompt: String, voice: String, model: String = CALL_MODEL, optional: Set<String> = emptySet()): String = buildJsonObject {
         putJsonObject("setup") {
             put("model", model)
             putJsonObject("generationConfig") {
@@ -107,16 +108,16 @@ object LiveWire {
                         add(tool("device_control", "Change volume, brightness, do-not-disturb or media playback. kind: volume_up, volume_down, brightness (value 1-100), dnd (value on/off), media (value play/pause/next/previous/close_youtube).", "kind" to "volume_up|volume_down|brightness|dnd|media", "value" to "optional for volume; brightness 1-100, dnd on/off, media play/pause/next/previous/close_youtube"))
                         add(tool("remember", "Save a fact the user asked you to remember.", "text" to "What to remember"))
                         add(tool("web_search", "Research / search the live web for current information, news or documentation (works for requests in any language, e.g. 'is topic par research karo'). Call it, with several different queries if you need to compare sources. Answer ONLY from what it returns, say it came from the web, and if it says the search failed, tell the user that honestly instead of guessing.", "query" to "What to search for"))
-                        add(tool("screen_click", "Tap a visible button/text/icon on the CURRENT phone screen (any app) by its on-screen label. Works only if the user enabled ULTRON's Accessibility service.", "label" to "Visible text or description of the thing to tap"))
-                        add(tool("screen_type", "Type text into the focused/first input field on the CURRENT screen (any app). Never into password fields.", "text" to "Text to type"))
-                        add(tool("screen_scroll", "Scroll the current screen.", "direction" to "up or down"))
-                        add(tool("screen_read", "Read what is visible on the current phone screen."))
-                        add(tool("screen_task", "Do a multi-step job on the phone screen by looking and tapping/typing (e.g. 'open Settings and turn on dark mode'). Use when one tap is not enough.", "goal" to "What to achieve"))
-                        add(tool("home_switch", "Turn one of the user's named HOME switches (ESP32 relay box over Wi-Fi: fan, light, etc.) on or off, or 'all'. Use the exact saved name. Report the tool's result honestly.", "name" to "Saved switch name, or all", "state" to "on or off"))
-                        add(tool("end_live", "End the live voice session when the user asks to stop/close live (e.g. \"live band karo\"). Say a short goodbye first."))
-                        add(tool("home_scene", "Start an animated party mood on the user's home switches (bulbs): chase, wave, blink, alternate or disco. Runs until the user says stop; then call home_scene_stop.", "scene" to "chase|wave|blink|alternate|disco", "speed" to "optional: fast, normal or slow"))
-                        add(tool("home_scene_stop", "Stop the running party mood and turn the home switches off, when the user says band kar / mahol band."))
-                        add(tool("home_status", "Read the real on/off state of the user's named home switches from the ESP32 box."))
+                        if ("screen" in optional) add(tool("screen_click", "Tap a visible button/text/icon on the CURRENT phone screen (any app) by its on-screen label. Works only if the user enabled ULTRON's Accessibility service.", "label" to "Visible text or description of the thing to tap"))
+                        if ("screen" in optional) add(tool("screen_type", "Type text into the focused/first input field on the CURRENT screen (any app). Never into password fields.", "text" to "Text to type"))
+                        if ("screen" in optional) add(tool("screen_scroll", "Scroll the current screen.", "direction" to "up or down"))
+                        if ("screen" in optional) add(tool("screen_read", "Read what is visible on the current phone screen."))
+                        if ("screen" in optional) add(tool("screen_task", "Do a multi-step job on the phone screen by looking and tapping/typing (e.g. 'open Settings and turn on dark mode'). Use when one tap is not enough.", "goal" to "What to achieve"))
+                        if ("home" in optional) add(tool("home_switch", "Turn one of the user's named HOME switches (ESP32 relay box over Wi-Fi: fan, light, etc.) on or off, or 'all'. Use the exact saved name. Report the tool's result honestly.", "name" to "Saved switch name, or all", "state" to "on or off"))
+                        if ("wake" in optional) add(tool("end_live", "End the live voice session when the user asks to stop/close live (e.g. \"live band karo\"). Say a short goodbye first."))
+                        if ("home" in optional) add(tool("home_scene", "Start an animated party mood on the user's home switches (bulbs): chase, wave, blink, alternate or disco. Runs until the user says stop; then call home_scene_stop.", "scene" to "chase|wave|blink|alternate|disco", "speed" to "optional: fast, normal or slow"))
+                        if ("home" in optional) add(tool("home_scene_stop", "Stop the running party mood and turn the home switches off, when the user says band kar / mahol band."))
+                        if ("home" in optional) add(tool("home_status", "Read the real on/off state of the user's named home switches from the ESP32 box."))
                         add(tool("set_mood", "Set YOUR OWN mood shown on the home screen (you decide it from the conversation): angry, annoyed, normal, calm, focused, tired or charged. Use it when your mood genuinely changes.", "mood" to "angry|annoyed|normal|calm|focused|tired|charged"))
                         add(tool("device_status", "Get the REAL current phone status: battery percent and charging, battery saver, Wi-Fi/mobile data, Bluetooth, airplane, location, Do-not-disturb, volume, brightness, RAM, storage. Call this for any question about the phone's state or performance and answer only from the result."))
                         add(tool("my_capabilities", "Get the REAL list of what ULTRON can and cannot do right now on this phone (permissions, config). Call this for any question about your abilities and never claim abilities it does not list.", "topic" to "optional: whatsapp, calling, sms, web_search, wake or empty"))
